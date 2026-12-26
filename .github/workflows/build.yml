@@ -6,6 +6,7 @@ name: build
 
 on:
   push:
+    branches: ["**"]   # not tags: a release's tag is on a commit its branch already built
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -266,6 +267,57 @@ jobs:
           name: openhouse-windows-x64-symbols
           path: dist/openhouse-windows-x64-symbols.zip
           retention-days: 90
+
+  # The test suites on Windows (ai/driver/windows_build.md, MSVC): the linux job runs them on Linux only, and the
+  # windows job cross-builds the package without running anything.
+  windows-tests:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true   # third_party/openvr: OpenVR's headers
+      - name: vcpkg at the baseline
+        shell: bash
+        run: |
+          baseline=$(python -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git .vcpkg
+          git -C .vcpkg checkout -q "$baseline"
+          mkdir -p .vcpkg-cache
+          ./.vcpkg/bootstrap-vcpkg.bat -disableMetrics
+      - name: vcpkg cache (restore)
+        uses: actions/cache/restore@v4
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-msvc-${{ hashFiles('vcpkg.json', 'triplets/*') }}-${{ github.run_id }}
+          restore-keys: |
+            vcpkg-msvc-${{ hashFiles('vcpkg.json', 'triplets/*') }}-
+            vcpkg-msvc-
+      - name: List the cache
+        shell: bash
+        run: find .vcpkg-cache -type f | sort > "$RUNNER_TEMP/vcpkg-before.txt"
+      - name: Build
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set VCPKG_ROOT=%CD%\.vcpkg
+          cmake -S . -B build-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=%CD%\.vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_OVERLAY_TRIPLETS=%CD%\triplets -DVCPKG_TARGET_TRIPLET=x64-windows-static-avx2 "-DVCPKG_MANIFEST_FEATURES=tests;viewer" -DOPENVR_INCLUDE_DIR=%CD%\third_party\openvr\headers -DLH_BUILD_ORACLE_TESTS=OFF || exit /b 1
+          cmake --build build-msvc || exit /b 1
+      - name: vcpkg cache (anything new?)
+        id: vcpkg-new
+        if: always()
+        shell: bash
+        run: |
+          find .vcpkg-cache -type f | sort > "$RUNNER_TEMP/vcpkg-after.txt"
+          cmp -s "$RUNNER_TEMP/vcpkg-before.txt" "$RUNNER_TEMP/vcpkg-after.txt" || echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: vcpkg cache (save)
+        if: always() && steps.vcpkg-new.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-msvc-${{ hashFiles('vcpkg.json', 'triplets/*') }}-${{ github.run_id }}
+      - name: Tests
+        run: ctest --test-dir build-msvc --output-on-failure --timeout 600
 
   # The packages with the firmware job's images added (scripts/add-firmwares.py): the builds don't wait for it.
   linux-package:
