@@ -340,7 +340,7 @@ DML_SPARE, 0xFE, which the dongle no longer sends.) The flash page holds the lis
 | 0x3E | main: relay stats `[page][first]`: 0 per repeater (16 B from 1+16k: asked, SREPs, taken, ms since its last SREP; u32), `[33 mask][34 reserve us u16][36 relaying now][37 s before a useless repeater is asked again][38 auto repeaters
 mask][39 and 43 their net bases u32][52, 53 -dBm the main hears each repeater at]`. Page 2 (0x0032): per auto
 repeater 20 B from 1+20k: net base u32, SREQ bytes 9-21 (device id x8, board, firmware u16, -dBm of the main,
-LED state), -dBm at the main, 0.1 s since its last SREQ u16. 1 `[first 0-4]`: 6 slots of 9 B: relayed, taken (u32), -dBm at the repeater. Totals; 0x23 counts an answer relayed in its own cycle as an answer |
+LED state), -dBm at the main, 0.1 s since its last SREQ u16; [41, 42] whether it has devices paired (SREQ byte 22: 0 not known, 1 none, 2 some; 0x0060). 1 `[first 0-4]`: 6 slots of 9 B: relayed, taken (u32), -dBm at the repeater. Totals; 0x23 counts an answer relayed in its own cycle as an answer |
 | 0x3F | role `[0/1, 0xFF reads][sat id 0-1][main net base u32]` -> `[role][sat id][main base u32][own net base u32][mask in use][role running][repeater mode on (0x0035+)][keep LED always on (0x0059+)]`. 1: a repeater of that main (kept in the pair page after the radio versions, applied at once; status 2 for an invalid base or its own). A repeater refuses 0x21 and 0x24. Firmware without repeaters: status 1 |
 
 ## Device frames (uplink, inside RESP)
@@ -455,7 +455,9 @@ cmd 0x43 (0x0035): a command for repeater [id] `[id][n][n bytes: cmd seq args]` 
 `[state 0 none/1 waiting/2 replied][seq][n][reply]`. Carried in a NEED with `DML_NEED_F_CMD` (0x02) after the expected
 seqs as `[seq][n][bytes]`; the repeater runs it in its main loop (only 0x01 and the bank commands 0x40-0x42) and
 answers in an SREP record `[0x7E][n+1][seq][reply]`. Used for wireless repeater updates; a repeater also on USB is
-updated over USB.
+updated over USB. From 0x0060 a repeater with devices paired to it refuses 0x40 this way (status 6): it's somebody's
+dongle, and another PC's openhouse may be on another version. The driver and the updater leave such a repeater
+alone; one that doesn't say (older firmware) is updated.
 
 ## Standby (dongle 0x005E, radio 0x0A00002F)
 

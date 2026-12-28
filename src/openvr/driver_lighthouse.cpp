@@ -1971,14 +1971,15 @@ class Provider : public IServerTrackedDeviceProvider {
           }
         }
         // A repeater on older firmware, heard by a main: updated over the air from the window (0x0035+ both ends;
-        // an older one is updated by plugging it in). Once per repeater.
+        // an older one is updated by plugging it in). Not one that says it has devices of its own:
+        // that's another PC's dongle, maybe on another version. Once per repeater.
         for (const auto& d : session_->DoormanDongles()) {
           if (d.role != 0) continue;
           int mainFw = 0;
           for (const auto& r : session_->Receivers())
             if (r.serial.rfind(d.serial, 0) == 0 && r.firmware) mainFw = r.firmware;
           for (const auto& rep : d.repeaters) {
-            if (rep.serial.empty() || !rep.firmware || rep.firmware == int(DONGLE_FW_VERSION) || rep.firmware < 0x0035 || mainFw < 0x0035 ||
+            if (rep.serial.empty() || rep.paired == 1 || !rep.firmware || rep.firmware == int(DONGLE_FW_VERSION) || rep.firmware < 0x0035 || mainFw < 0x0035 ||
                 updaterFor_.count("repeater " + rep.serial))
               continue;
             updaterFor_.insert("repeater " + rep.serial);
@@ -3044,7 +3045,8 @@ class Provider : public IServerTrackedDeviceProvider {
           if (r.serial.empty() || !(r.answering || r.wireless)) continue;
           // the main's own view first: it relays through this one now (its LED state comes over the air, late)
           const bool relaying = d.relaying && r.answering && r.answersPerSec > 0;
-          seen["OHDG-" + upper(r.serial)] = state(relaying ? 2 : r.state == 2 || r.state == 3 ? 1 : r.state, r.firmware);
+          seen["OHDG-" + upper(r.serial)] = state(relaying ? 2 : r.state == 2 || r.state == 3 ? 1 : r.state,
+                                                   r.paired == 1 ? 0 : r.firmware);   // (no update offered for another PC's dongle)
         }
       } else if (d.role == 1 && d.serial.size() >= 13 && d.following && d.state != 0) {
         // plugged in here and connected to a main (one still looking isn't listed): its own state (its firmware:

@@ -1780,6 +1780,31 @@ static void test_full_cycle(void)
 
 /* How long a dongle on its own takes to join a leader it has heard of. A leader's JOIN comes every 8 cycles (~100 ms
    with ten devices), so a 22 ms listen catches about one in five: at one every 5 s that took ~25 s. */
+static void test_repeater_paired(void)
+{
+  repeater_main(0, 0, 0);
+  memset(&plist, 0, sizeof plist);
+  CHECK(!link_has_paired(), "nothing paired");
+  plist.e[PAIR_LIST_MAX - 1].used = 1;
+  CHECK(link_has_paired(), "paired without a slot counts");
+  plist.e[PAIR_LIST_MAX - 1].used = 0; pairs.used = 4;
+  CHECK(link_has_paired(), "a slot in use counts");
+  pairs.used = 0;
+  /* a main passes on what the repeater says; an older repeater says nothing */
+  const uint32_t rb = 0x01030507u;
+  uint8_t r[DML_SREQ_LEN_P] = { DML_SREQ };
+  memcpy(r + 1, &rb, 4); memcpy(r + 5, &net_base, 4);
+  static const struct { uint8_t len, says, want; } c[] = {
+    { DML_SREQ_LEN_P, DML_SREQ_PAIRED, 2 }, { DML_SREQ_LEN_P, DML_SREQ_UNPAIRED, 1 }, { DML_SREQ_LEN_X, 0xEE, 0 } };
+  for (unsigned k = 0; k < sizeof c / sizeof *c; k++) {
+    r[22] = c[k].says;
+    memset(pkt_rx, 0, 64); pkt_rx[0] = c[k].len; memcpy(pkt_rx + 1, r, c[k].len);
+    sat_request(r, c[k].len);
+    const uint8_t in[64] = { 0x3E, 1, 2 }; uint8_t d[61] = { 0 }, st = 0;
+    CHECK(link_cmd(in, d, &st) && !st && d[41] == c[k].want && !d[42], "SREQ of %u bytes saying %u: %u", c[k].len, c[k].says, d[41]);
+  }
+  sat_auto = sat_on = 0;
+}
 static void test_join_time(void)
 {
   const uint32_t P = 10u * 150u * 8u + 700u;
@@ -1791,8 +1816,11 @@ static void test_join_time(void)
     memset(air_sibling, 0, sizeof air_sibling);
     air_sibling[0] = DML_JOIN_LEN_S; join[0] = DML_JOIN; memcpy(join + 1, &root, sizeof root);
     sy_near_ms = 0; sy_lost = 0; sy_disc_ms = ms_ticks;
+    sy_heard(join, DML_JOIN_LEN_S, t_c);
+    CHECK(!sy_near_ms, "a dongle without devices isn't looked for often");
+    join[29] = 10;
     sy_heard(join, DML_JOIN_LEN_S, t_c);                    /* heard while it was on its own too: no leader yet */
-    CHECK(sy_mode == SY_ALONE, "a dongle on its own isn't followed");
+    CHECK(sy_mode == SY_ALONE && sy_near_ms, "a dongle on its own isn't followed, but looked for often");
     join[30] = DML_SYNC_F_LEAD; join[31] = 150; join[32] = 10;
     follower_steady_slot = 150; follower_revert_at = 0;
     follower_beacon_interval = follower_steady_interval = SYNC_EVERY * P;
@@ -2801,6 +2829,7 @@ int main(int argc, char **argv)
   test_late_service();
   test_full_cycle();
   test_join_time();
+  test_repeater_paired();
   test_home_split();
   test_torn_save();                                         /* last: it leaves a list behind */
   printf("hop_test: %d checks, %d failed\n", checks, fails);

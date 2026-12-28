@@ -139,8 +139,12 @@ enum { DML_NEED = 0x06, DML_SREP = 0x07, DML_SREQ = 0x08, DML_SBYE = 0x09 };
 #define DML_SREQ_LEN       9
 /* From 0x0032 it goes on with the repeater's status, for the host to show (a repeater on a charger has no USB):
    [9..16] its device id (FICR DEVICEID[1], [0]: the USB serial), [17] board (cmd 0x30 byte 57), [18..19]
-   firmware, [20] -dBm it hears the main at, [21] its LED state (link_led). */
+   firmware, [20] -dBm it hears the main at, [21] its LED state (link_led). From 0x0060 [22]: DML_SREQ_*, whether
+   devices are paired to it (then it's somebody's dongle, and no main updates it). */
 #define DML_SREQ_LEN_X     22
+#define DML_SREQ_LEN_P     23
+#define DML_SREQ_UNPAIRED  1                  /* (0: older firmware, not known) */
+#define DML_SREQ_PAIRED    2
 #define DML_SAT_PREFIX     0xC0u              /* + repeater id */
 #define DML_SAT_MAX        2
 #define DML_SAT_LISTEN     7                  /* slots a repeater listens to (radio addresses 1-7) */

@@ -68,8 +68,8 @@ The installer reads each device's hardware id and picks the right image. A devic
 
 ## Flashing a dongle
 
-1. Open `openhouse-installer` and go to **Flash Firmware > Doorman > Dongle**.
-2. Pick your dongle.
+1. Open `openhouse-installer` and go to **Flash Firmware > Doorman > Flash Receiver**.
+2. Pick your dongle under **Dongle**. The Valve Index, NekoVR and Tundra receivers are under **Other Receivers**.
 3. Plug it in. If it doesn't show up by itself, put it into update mode as shown in the table above.
 4. The installer writes the firmware and checks that the dongle answers.
 
@@ -123,7 +123,7 @@ The Index has two radios inside. One of them gets Doorman, so the headset itself
 
 **Every tracker and controller you want to use with your Doorman dongle has to be flashed!**
 
-Go to **Flash Firmware > Doorman > Trackers & Controllers**.
+Go to **Flash Firmware > Doorman > Flash Controller/Tracker**.
 
 <img src="../images/installer-radio.png" alt="Wired or wireless" width="640">
 
@@ -147,7 +147,7 @@ Pairing a device that is also plugged in by USB is fine: openhouse uses the cabl
 
 A repeater is a second dongle placed somewhere else in the room. It listens to your devices, and when your main dongle misses an answer from a device, the repeater hands that answer over. It helps when a device keeps dropping in one part of the room, like behind you or when you're lying down.
 
-**Repeaters do not require any setup.** Any Doorman dongle that has nothing connected to it becomes a repeater by itself as soon as it hears a dongle with devices. A dongle with no pairings at all starts looking for one right after you plug it in. Once one of its own devices turns on, or you pair something to it, it goes back to being a normal dongle.
+**Repeaters do not require any setup.** Any Doorman dongle that has nothing connected to it becomes a repeater by itself as soon as it hears a dongle with devices. A dongle with no pairings at all starts looking for one right after you plug it in. Once one of its own devices turns on, or you pair something to it (from SteamVR, the overlay or the dongle manager), it goes back to being a normal dongle.
 
 - A main dongle can use up to 2 repeaters (**R1** and **R2** in the dongle manager)
 - The repeater only works while some device is losing answers. When nothing is lost it stays on standby
@@ -175,7 +175,7 @@ If you don't want a dongle to ever become a repeater (for example two PCs in the
 
 <img src="../images/dongle-manager.png" alt="The dongle manager" width="720">
 
-- **Overview**: how many devices are connected, which slots are paired, the data rate and the radio loss, with a row per slot. Click a device's name to change it (it's kept on the dongle). **Health** compares each device with the others on the dongle and names the ones doing worse: a weak signal, losing data, often worse, or dropping out. Hover over it for the numbers. It only measures while the dongle manager is open and needs at least 3 devices on
+- **Overview**: how many devices are connected, which slots are paired, the data rate and the radio loss, with a row per slot (battery, signal, loss and more). Click a device's name to change it (it's kept on the dongle). **Health** compares each device with the others on the dongle and names the ones doing worse: a weak signal, losing data, often worse, or dropping out. Hover over it for the numbers. It only measures while the dongle manager is open and needs at least 3 devices on
 - **Slots**: a card per slot. Pair to a slot, identify the device in it (read its name), rename it, or unpair it. **Unpair all** clears every slot, and every device then has to be paired again
 
 <img src="../images/dongle-manager-slots.png" alt="The dongle manager's slots" width="720">
@@ -212,7 +212,7 @@ The updater shows each dongle with its paired devices and its repeaters, and wha
 1. **Turn on every device paired to that dongle**, so their radios are updated too. A device that's off shows up as **Off** and is skipped.
 2. Click **Update**.
 
-Each device restarts when it's done (except for 1.0 trackers and original HTC Vive controllers). If a device does not restart automatically or does not work properly, turn it off and turn it back on. Repeaters are updated over the air through their main dongle, so they don't have to be plugged in. If a device update fails and does not connect to the dongle anymore, plug it in with a cable and flash it from **Flash Firmware** (Wired).
+Each device restarts when it's done (except for 1.0 trackers and original HTC Vive controllers). If a device does not restart automatically or does not work properly, turn it off and turn it back on. Repeaters are updated over the air through their main dongle, so they don't have to be plugged in. A repeater with its own devices paired to it is left alone, since it may belong to another PC. Update it over USB instead. If a device update fails and does not connect to the dongle anymore, plug it in with a cable and flash it from **Flash Firmware** (Wired).
 
 Dongles keep two copies of their firmware and switch to the new one only after it has been fully written and checked, so an interrupted update doesn't break the dongle
 

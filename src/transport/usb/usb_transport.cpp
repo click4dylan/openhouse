@@ -668,9 +668,12 @@ std::vector<UsbTransport::Receiver> UsbTransport::Receivers() const {
   // Each slot of a Doorman Dongle shows as a receiver of its own, empty ones too, so SteamVR's
   // pairing page sees what's free: empty slots first (pairing takes the first one offered free),
   // then paired ones, whose device may be off (pairing into one of those replaces it). With
-  // several dongles, every dongle's empty slots come before any paired one, each by dongle serial.
+  // several dongles, every dongle's empty slots come before any paired one, each by dongle serial. The empty slots of
+  // a dongle in use as a repeater come after the others': pairing there ends its relaying.
   std::vector<Receiver> slots;
+  std::set<std::string> repeating;
   for (const auto& dongle : DoormanDongles()) {
+    const bool repeater = dongle->Repeater().role == 1;
     for (const auto& st : dongle->SlotStats()) {   // none while the dongle isn't open
       Receiver r;
       r.serial = dongle->Serial() + "/" + std::to_string(st.slot);
@@ -688,10 +691,12 @@ std::vector<UsbTransport::Receiver> UsbTransport::Receivers() const {
       r.updateProgress = st.updateProgress;
       r.updateError = st.updateError;
       r.diag = st.diag;
+      if (repeater) repeating.insert(r.serial);
       slots.push_back(r);
     }
   }
-  std::stable_sort(slots.begin(), slots.end(), [](const auto& a, const auto& b) { return !a.paired && b.paired; });
+  const auto order = [&](const Receiver& r) { return r.paired ? 2 : repeating.count(r.serial) ? 1 : 0; };
+  std::stable_sort(slots.begin(), slots.end(), [&](const auto& a, const auto& b) { return order(a) < order(b); });
   out.insert(out.end(), slots.begin(), slots.end());
   return out;
 }
@@ -895,7 +900,9 @@ bool UsbTransport::SetPairing(const std::string& receiver, int milliseconds) {
     const std::string rest = receiver.substr(serial.size());
     const bool slotted = rest.size() == 2 && rest[0] == '/' && rest[1] >= '0' && rest[1] < '0' + DoormanDongle::kSlots;
     if (!rest.empty() && !slotted) continue;   // another dongle whose serial starts with this one's
-    if (dongle->Repeater().role == 1) return false;   // a repeater has no devices of its own
+    // One set up as a repeater takes no devices. One that became a repeater on its own is a dongle again once
+    // pairing opens on it.
+    if (const auto rep = dongle->Repeater(); rep.role == 1 && !rep.autoRole) return false;
     return dongle->Pair(milliseconds, slotted ? rest[1] - '0' : -1);
   }
   {

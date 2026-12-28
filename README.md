@@ -209,7 +209,7 @@ Under Monado/WiVRn you only get the desktop warning, and only with one of the in
 
 lhbs is a custom open source firmware for HTC 1.0 basestations. It implements the base functionality such as using A/b/c channels and **using more than 2 basestations together with the multi-station mode**
 
-In the installer, go to **Flash Firmware > 1.0 Base Stations**:
+In the installer, go to **Flash Firmware > lhbs (1.0 Base Stations)**:
 
 1. Confirm that it's a 1.0 base station.
 2. Unplug the base station's power cable.
@@ -226,7 +226,7 @@ After flashing, set the channels. One base station on `1` (the master) and the o
 > [!IMPORTANT]
 > **You need to flash both your devices and your dongles!** First, flash your dongle and then flash your devices ([below](#doorman-radio-firmware-for-trackers-and-controllers)). Your devices won't connect to the Doorman dongle until both are flashed with Doorman firmware!
 
-1. In the installer, go to **Flash Firmware > Doorman > Dongle** and pick your dongle.
+1. In the installer, go to **Flash Firmware > Doorman > Flash Receiver** and pick your dongle under **Dongle**. The Valve Index, NekoVR and Tundra receivers are under **Other Receivers**.
 2. Plug it in. If it doesn't show up by itself, put it into update mode the way the installer shows for that dongle:
    - **Holyiot-21017:** bring a magnet (they come with one) close to the dongle's USB port while it is plugged in
    - **PCA10059:** press the RESET button
@@ -244,7 +244,7 @@ You only have to do this once. After that, dongles update themselves over USB. W
 
 ### Doorman radio firmware for trackers and controllers
 
-1. In the installer, go to **Flash Firmware > Doorman > Trackers & Controllers**.
+1. In the installer, go to **Flash Firmware > Doorman > Flash Controller/Tracker**.
 2. Pick **Wired** and plug your devices in with a USB cable.
 3. Select the devices and flash them.
 

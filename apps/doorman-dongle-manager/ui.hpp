@@ -116,6 +116,7 @@ class Ui {
   double healthSaved_ = 0;
   void PollHealth(const std::vector<DongleState>& all, double now);
   void HealthCell(const SlotState& s);
+  void BatteryCell(const SlotState& s);
   void NameCell(const std::shared_ptr<Dongle>& dongle, const SlotState& s, int slot);
   bool knownDirty_ = false;   // known_ or keepModes_ changed: save the settings file
   // timing mode kept per dongle serial ("timing_modes" in the settings file), re-applied at connect

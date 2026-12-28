@@ -123,6 +123,7 @@ static GRP_M uint8_t sat_auto, sat_annc;
    relays (the driver tells the user to bring them closer; the repeater flashes its LED). */
 #define SAT_WEAK_DBM 75u   /* (at ~-70 dBm a repeater already answered only 55-65 % of the NEEDs) */
 static GRP_M uint16_t sat_rssi16[2];
+static GRP_M uint8_t sat_paired[2];             /* whether it has devices of its own (DML_SREQ_*, 0: not known) */
 static GRP_M uint8_t sat_info[2][DML_SREQ_LEN_X - DML_SREQ_LEN];   /* each auto repeater's status (SREQ from byte 9) */
 static void sat_rssi_add(int k, uint8_t v) { sat_rssi16[k] = sat_rssi16[k] ? (uint16_t)(sat_rssi16[k] - sat_rssi16[k] / 8 + v * 2) : (uint16_t)(v * 16); }
 typedef struct { uint32_t asks, sreps, acc, last_ms; uint16_t quiet; } satst_t;
@@ -1401,7 +1402,8 @@ static void sy_heard(const uint8_t *p, int n, uint32_t ta)
   if (k < 0) k = old;
   sy_peer[k].base = nb; sy_peer[k].ms = ms_ticks; sy_peer[k].slot8 = p[28]; sy_peer[k].n = p[29]; sy_peer[k].flags = p[30];
   sy_peer[k].r8 = p[34];
-  if (nb < net_base) sy_near_ms = ms_ticks ? ms_ticks : 1;
+  /* (one without devices never leads: looking for it often only cost POLLs, for as long as it was plugged in) */
+  if (nb < net_base && p[29]) sy_near_ms = ms_ticks ? ms_ticks : 1;
   /* the leader's beacon: its next cycle starts 700 us after the beacon's start (its address - TX_ADDR_US - its
      own lag, p[33]) */
   if ((p[30] & DML_SYNC_F_LEAD) && nb < net_base && (sy_mode != SY_FOLLOW || nb == sy_root || nb < sy_root) && p[31] && p[32]) {
@@ -1639,6 +1641,7 @@ static uint16_t stby_wake;
 static int stby_on(int k) { return stby_ms[k] && ms_ticks - stby_ms[k] < 7000u; }
 
 static void join_request(const uint8_t *r, int n);
+static void sat_request(const uint8_t *r, int n);
 static void join_beacon(int timed)
 {
   uint8_t *p = pkt_tx + 1;
@@ -1696,21 +1699,7 @@ static void join_beacon(int timed)
     sy_my_beacon = 0;
   }
   const uint8_t *r = pkt_rx + 1;
-  if (n >= DML_SREQ_LEN && r[0] == DML_SREQ) {               /* a repeater asking for (or keeping) a place */
-    uint32_t rb, mb; memcpy(&rb, r + 1, 4); memcpy(&mb, r + 5, 4);
-    if (mb != net_base) return;
-    int id = -1;
-    for (int k = 0; k < 2; k++) if ((sat_auto >> k) & 1 && sat_rbase[k] == rb) id = k;
-    if (id < 0) for (int k = 0; k < 2 && id < 0; k++) if (!((sat_on >> k) & 1)) id = k;
-    if (id < 0) return;                                     /* full: it looks elsewhere */
-    if (!((sat_auto >> id) & 1)) {
-      memset(&sats[id], 0, sizeof sats[id]); memset(sat_info[id], 0, sizeof sat_info[id]);
-      sat_rbase[id] = rb; sat_auto |= (uint8_t)(1u << id); sat_on |= (uint8_t)(1u << id); sat_rssi16[id] = 0;
-    }
-    sat_seen_ms[id] = ms_ticks; sat_rssi_add(id, (uint8_t)NRF_RADIO->RSSISAMPLE);
-    if (n >= DML_SREQ_LEN_X) memcpy(sat_info[id], r + DML_SREQ_LEN, sizeof sat_info[id]);
-    return;
-  }
+  if (n >= DML_SREQ_LEN && r[0] == DML_SREQ) { sat_request(r, n); return; }
   if (n >= DML_SBYE_LEN && r[0] == DML_SBYE) {               /* a repeater leaving: dropped at once */
     uint32_t rb, mb; memcpy(&rb, r + 1, 4); memcpy(&mb, r + 5, 4);
     if (mb != net_base) return;
@@ -1722,6 +1711,22 @@ static void join_beacon(int timed)
     return;
   }
   join_request(r, n);
+}
+static void sat_request(const uint8_t *r, int n)              /* a repeater asking for (or keeping) a place */
+{
+  uint32_t rb, mb; memcpy(&rb, r + 1, 4); memcpy(&mb, r + 5, 4);
+  if (mb != net_base) return;
+  int id = -1;
+  for (int k = 0; k < 2; k++) if ((sat_auto >> k) & 1 && sat_rbase[k] == rb) id = k;
+  if (id < 0) for (int k = 0; k < 2 && id < 0; k++) if (!((sat_on >> k) & 1)) id = k;
+  if (id < 0) return;                                     /* full: it looks elsewhere */
+  if (!((sat_auto >> id) & 1)) {
+    memset(&sats[id], 0, sizeof sats[id]); memset(sat_info[id], 0, sizeof sat_info[id]);
+    sat_rbase[id] = rb; sat_auto |= (uint8_t)(1u << id); sat_on |= (uint8_t)(1u << id); sat_rssi16[id] = 0;
+  }
+  sat_seen_ms[id] = ms_ticks; sat_rssi_add(id, (uint8_t)NRF_RADIO->RSSISAMPLE);
+  if (n >= DML_SREQ_LEN_X) memcpy(sat_info[id], r + DML_SREQ_LEN, sizeof sat_info[id]);
+  sat_paired[id] = n >= DML_SREQ_LEN_P ? r[22] : 0;
 }
 
 /* A device's JREQ heard after a JOIN: the slot it gets, if any (assigned in the next JOINs). */
@@ -2271,6 +2276,12 @@ static GRP_M uint8_t role_run, sv_started;   /* the role running; the repeater h
    sv_bye: listening for that JOIN; sv_bye_sent: armed; bye_until_ms: it goes anyway after this. */
 static GRP_R volatile uint8_t sv_bye, sv_bye_sent;
 static GRP_M uint32_t bye_until_ms;
+int link_has_paired(void)
+{
+  if (pairs.used) return 1;
+  for (int i = 0; i < PAIR_LIST_MAX; i++) if (plist.e[i].used == 1) return 1;
+  return 0;
+}
 /* A relayed command (DML_NEED_F_CMD): taken in the NEED's interrupt, run by main.c, its reply sent with the
    SREPs after. rq_seen: the last seq taken (a resend of it isn't run again). */
 static uint8_t rq_in[DML_CMD_MAX], rq_out[DML_CMD_MAX];
@@ -2525,7 +2536,8 @@ static int sv_auto_join(const uint8_t *p, int n, uint32_t nb, uint32_t ta)
   const uint32_t id[2] = { NRF_FICR->DEVICEID[1], NRF_FICR->DEVICEID[0] };
   memcpy(q + 9, id, 8); q[17] = BOARD_ID; q[18] = (uint8_t)DONGLE_FW_VERSION; q[19] = (uint8_t)(DONGLE_FW_VERSION >> 8);
   q[20] = (uint8_t)(sv_mrssi16 / 16); q[21] = (uint8_t)link_led();
-  sr_tx[0] = DML_SREQ_LEN_X;
+  q[22] = link_has_paired() ? DML_SREQ_PAIRED : DML_SREQ_UNPAIRED;
+  sr_tx[0] = DML_SREQ_LEN_P;
   return sv_tx_at(ta + 4u * (3u + (uint32_t)n) + DML_SREP_TURN_US);
 }
 /* Auto: the main to ask. The one losing the most (what a repeater is for), then the one with fewer repeaters,
@@ -3419,6 +3431,7 @@ int link_cmd(const uint8_t *in, uint8_t *d, uint8_t *st)    /* 0x20..0x3F, 0x43,
       for (int k = 0; k < 2; k++) {
         uint8_t *e = d + 1 + 20 * k;
         memset(e, 0, 20);
+        d[41 + k] = (sat_auto >> k) & 1 ? sat_paired[k] : 0;   /* devices paired to it (DML_SREQ_*) */
         if (!((sat_auto >> k) & 1)) continue;
         put32(e, sat_rbase[k]); memcpy(e + 4, sat_info[k], sizeof sat_info[k]);   /* base, then SREQ bytes 9-21 */
         e[17] = (uint8_t)(sat_rssi16[k] / 16);              /* -dBm the main hears it at */

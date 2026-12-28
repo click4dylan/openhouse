@@ -492,6 +492,21 @@ void Ui::HealthCell(const SlotState& s) {
   if (!tip.empty()) ImGui::SetTooltip("%s", tip.c_str());
 }
 
+void Ui::BatteryCell(const SlotState& s) {
+  int percent = s.active ? s.battery : -1;
+  bool charging = s.charging;
+  // Devices report it only now and then: the driver may have it already.
+  if (s.active && percent < 0 && !s.id.serial.empty() && driver_.Connected())
+    for (const auto& dev : driver_.Current().devices)
+      if (dev.serial == s.id.serial && dev.connected && dev.battery) { percent = *dev.battery; charging = dev.charging; }
+  if (percent < 0) { ImGui::TextDisabled("-"); return; }
+  char text[24];
+  std::snprintf(text, sizeof text, "%d%%%s", percent, charging ? " +" : "");
+  ImGui::PushStyleColor(ImGuiCol_PlotHistogram, percent <= 15 ? kBad : percent <= 35 ? kWarn : kGood);
+  ImGui::ProgressBar(float(percent) / 100.f, ImVec2(-1, 0), text);
+  ImGui::PopStyleColor();
+}
+
 // A device's name, a click to change it.
 void Ui::NameCell(const std::shared_ptr<Dongle>& dongle, const SlotState& s, int slot) {
   if (!s.used || !dongle) { ImGui::TextDisabled(TR("Empty")); return; }
@@ -982,11 +997,12 @@ void Ui::Overview(const DongleState& d) {
 
   ImGui::Spacing();
   ImGui::SeparatorText(TR("Slots"));
-  if (ImGui::BeginTable("slots", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
+  if (ImGui::BeginTable("slots", 9, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
     ImGui::TableSetupColumn(TR("Slot"), ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 4);
     ImGui::TableSetupColumn(TR("Device"));
     ImGui::TableSetupColumn(TR("Status"), ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 7);
     ImGui::TableSetupColumn(TR("Health"), ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 7);
+    ImGui::TableSetupColumn(TR("Battery"), ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 6);
     ImGui::TableSetupColumn(TR("Signal"), ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 8);
     ImGui::TableSetupColumn(TR("Loss"), ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 5);
     ImGui::TableSetupColumn(TR("Data"), ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 6);
@@ -1008,6 +1024,8 @@ void Ui::Overview(const DongleState& d) {
       ImGui::TableNextColumn();
       ImGui::AlignTextToFramePadding();
       HealthCell(s);
+      ImGui::TableNextColumn();
+      BatteryCell(s);
       ImGui::TableNextColumn();
       ImGui::AlignTextToFramePadding();
       if (s.active) { SignalBars(s.rssiDongle); ImGui::SameLine(); ImGui::TextColored(RssiColor(s.rssiDongle), TR("%d dBm"), s.rssiDongle); }
@@ -1434,11 +1452,12 @@ void Ui::ReceiverOverview(const std::vector<RadioView>& radios) {
   ImGui::Spacing();
   ImGui::SeparatorText(TR("Devices"));
   if (!paired) ImGui::TextDisabled(TR("Nothing paired"));
-  else if (ImGui::BeginTable("devices", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
+  else if (ImGui::BeginTable("devices", 9, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
     const auto fit = [&](const char* head, float least) { return std::max(ImGui::CalcTextSize(head).x, fs * least); };
     ImGui::TableSetupColumn(TR("Device"));
     ImGui::TableSetupColumn(TR("Radio"), ImGuiTableColumnFlags_WidthFixed, fit(TR("Radio"), 4));
     ImGui::TableSetupColumn(TR("Status"), ImGuiTableColumnFlags_WidthFixed, fit(TR("Connected"), 6) + fs);
+    ImGui::TableSetupColumn(TR("Battery"), ImGuiTableColumnFlags_WidthFixed, fs * 6);
     ImGui::TableSetupColumn(TR("Signal"), ImGuiTableColumnFlags_WidthFixed, fs * 8);
     ImGui::TableSetupColumn(TR("Loss"), ImGuiTableColumnFlags_WidthFixed, fs * 5);
     ImGui::TableSetupColumn(TR("Data"), ImGuiTableColumnFlags_WidthFixed, fs * 6);
@@ -1460,6 +1479,8 @@ void Ui::ReceiverOverview(const std::vector<RadioView>& radios) {
         ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding();
         Dot(sl.active ? kGood : kOff, 5, true);
         ImGui::TextColored(sl.active ? kGood : kOff, "%s", sl.active ? TR("Connected") : TR("Off"));
+        ImGui::TableNextColumn();
+        BatteryCell(sl);
         ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding();
         if (sl.active) { SignalBars(sl.rssiDongle); ImGui::SameLine(); ImGui::TextColored(RssiColor(sl.rssiDongle), TR("%d dBm"), sl.rssiDongle); }
         else ImGui::TextDisabled("-");

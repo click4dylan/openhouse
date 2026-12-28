@@ -94,6 +94,8 @@ struct SlotState {
   // Its link key with this dongle (firmware with link keys): 0 not said (older radio), 1 none, 2 exchanging,
   // 3 ok, 4 another dongle's (pair it again), 5 checking
   int key = 0;
+  int battery = -1;       // percent, -1 until the device reports it
+  bool charging = false;
   // Rates over the last second (-1 unknown)
   double pollsPerSec = 0, lossPercent = -1, crcPerSec = 0, timeoutsPerSec = 0, dupPerSec = 0;
   double framesPerSec = 0, kBytesPerSec = 0, airKBytesPerSec = 0, dropsPerSec = 0, resendsPerSec = 0;
@@ -252,7 +254,11 @@ struct DongleState {
   int uselessFor = 0;                  // s before a repeater that took back too little is asked again (0: none)
   uint8_t autoMask = 0;
   uint8_t autoSeen = 0;                // ids a repeater joined on its own since this app started (not one set by hand)
-  struct AutoRep { std::string serial; int board = -1, firmware = 0, state = -1, hearsMainRssi = 0, heardRssi = 0; };
+  struct AutoRep {
+    std::string serial;
+    int board = -1, firmware = 0, state = -1, hearsMainRssi = 0, heardRssi = 0;
+    int paired = -1;   // devices of its own: 0 none, 1 some (not updated through this dongle), -1 not known
+  };
   std::array<AutoRep, kMaxRepeaters> autoReps{};
   bool autoRepeater = false;           // a repeater on its own (it heard a main with devices); stored role 0
   bool repeaterEnabled = true;         // repeater mode (0x31): off, it's never a repeater, on its own or by hand
@@ -366,6 +372,7 @@ class Dongle {
   void ReadPending(int timeoutMs);
   void OnReport(const uint8_t* r, int n);
   void OnFrame(int slot, const uint8_t* f, int n);
+  void OnBattery(int slot, uint8_t raw);
   void Poll(double now);
   void PollDiag(double now);
   void FinishDiag(double now);
