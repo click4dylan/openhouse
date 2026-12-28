@@ -209,8 +209,7 @@ bool RoomMap::Load(const std::string& path, std::string* error) {
   }
 }
 
-bool RoomMap::Save(const std::string& path, std::string* error) const {
-  try {
+std::string RoomMap::Text() const {
     json rooms = json::array();
     for (const auto& room : rooms_) {
       json bases = json::array();
@@ -241,12 +240,28 @@ bool RoomMap::Save(const std::string& path, std::string* error) const {
     json bluetooth = json::array();
     for (const auto& [serial, b] : bluetooth_) bluetooth.push_back({{"serial", serial}, {"name", b.name}, {"id", b.id}});
     const json j = {{"version", 1}, {"rooms", rooms}, {"baseStations", configs}, {"bluetooth", bluetooth}};
+    return j.dump(2) + "\n";
+}
+
+bool RoomMap::Save(const std::string& path, std::string* error) const {
+  std::string text;
+  try {
+    text = Text();
+  } catch (const std::exception& e) {
+    if (error) *error = std::string("saving room map ") + path + ": " + e.what();
+    return false;
+  }
+  return Write(path, text, error);
+}
+
+bool RoomMap::Write(const std::string& path, const std::string& text, std::string* error) {
+  try {
     const std::filesystem::path target(path);
     if (target.has_parent_path()) std::filesystem::create_directories(target.parent_path());
     const std::string temp = path + ".tmp";
     {
       std::ofstream out(platform::FsPath(temp));
-      out << j.dump(2) << "\n";
+      out << text;
       out.close();  // a write error can show only when the buffer goes out
       if (!out) throw std::runtime_error("write failed");
     }
@@ -1274,6 +1289,10 @@ void RoomMap::ApplyOriginSolved(const Eigen::Isometry3d& pose, double pv, int ke
     std::snprintf(text, sizeof text, "Room solver: origin base %08X re-placed after a bump: %.1f mm, %.2f deg (%d keyframes, sigma %.1f mm)",
                   serial, dp * 1000, dr * kDegreesPerRadian, keyframes, std::sqrt(pv / 3) * 1000);
     Log(text);
+    // The level is kept as the up direction seen from the origin: the origin turned, the room didn't. Left as it was,
+    // the whole room was tilted by as much as the origin had been (upstream issue 321).
+    if (levelUp_) levelUp_ = Eigen::Vector3d(pose.rotation().transpose() * b.worldFromBase.rotation() * *levelUp_);
+    levelTarget_.reset();
     b.worldFromBase = pose;
     b.placedThisSession = true;
     keptGravity_.erase(serial);

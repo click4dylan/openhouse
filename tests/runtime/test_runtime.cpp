@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -5415,3 +5416,109 @@ TEST(BodyCalibration, LateFootAssignmentMeasuresOnceEvenIfOtherTrackersAreMissin
     EXPECT_TRUE(window.finished);
   }
 }
+
+#ifdef LH_TEST_USB
+// The room map's file on a disk that takes 1.5 s a write: poses and reports go on meanwhile (upstream issue 336). The
+// file deleted while it runs still resets the room, and what the session learned is in it at the end.
+TEST(SessionReplay, ASlowDiskDoesntStopThePoses) {
+  using namespace std::chrono_literals;
+  using Clock = std::chrono::steady_clock;
+  const std::string capture = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(capture)) GTEST_SKIP();
+  const auto room = (std::filesystem::temp_directory_path() / ("lh-test-slow-disk-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
+  std::filesystem::remove(room);
+  std::atomic<int> writes{0};
+  std::atomic<bool> slow{true};
+  SessionOptions options;
+  options.beforeRoomWrite = [&] { ++writes; if (slow) std::this_thread::sleep_for(1500ms); };
+  options.replayPath = capture;
+  options.replayRealtime = true;
+  options.roomMapPath = room;
+  auto session = Session::Create(options);
+  std::string error;
+  ASSERT_TRUE(session->Start(&error)) << error;
+  double longest = 0;
+  bool reset = false, deleted = false;
+  const auto start = Clock::now();
+  while (Clock::now() - start < 25s && !reset) {
+    const auto t = Clock::now();
+    session->Updates();
+    longest = std::max(longest, std::chrono::duration<double>(Clock::now() - t).count());
+    if (!deleted && std::filesystem::exists(room) && Clock::now() - start > 5s) {
+      slow = false;   // (a reset writes its map before it goes on)
+      std::this_thread::sleep_for(1600ms);
+      deleted = std::filesystem::remove(room);
+    }
+    for (const auto& e : session->PollEvents()) reset = reset || e.text.find("room map file deleted") != std::string::npos;
+    std::this_thread::sleep_for(1ms);
+  }
+  EXPECT_GE(writes, 1);
+  EXPECT_LT(longest, 1.0) << "a pose read waited for the disk";
+  EXPECT_TRUE(deleted);
+  EXPECT_TRUE(reset) << "the deleted file wasn't noticed";
+  session->Stop();
+  EXPECT_TRUE(std::filesystem::exists(room));
+  std::filesystem::remove(room);
+}
+
+// lh2-five-devices, played twice over, in its own learned room, with the origin base tilted 5 deg while nothing ran: it
+// is placed anew, and the room around it stays level (upstream issue 321, the first part).
+TEST(SessionReplay, OriginTiltedWhileNothingRan) {
+  const std::string dir = (std::filesystem::temp_directory_path() / ("lh-test-origin-tilted-" + std::to_string(lh::platform::ProcessId()))).string();
+  const std::string room = dir + "/room.json";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  std::vector<usb::EndpointInfo> endpoints;
+  std::vector<usb::RawReport> reports;
+  usb::RawCaptureReader reader;
+  if (!reader.Open(TestCapture("lh2-five-devices") + "/input.lhraw")) GTEST_SKIP();
+  reader.ReadAll([&](const auto& ep) { endpoints.push_back(ep); }, [&](const auto& r) { reports.push_back(r); });
+  const double length = reports.back().hostTime - reports.front().hostTime + 0.1;
+  usb::RawCaptureWriter writer;
+  ASSERT_TRUE(writer.Open(dir + "/input.lhraw"));
+  for (const auto& ep : endpoints) writer.WriteEndpoint(ep);
+  for (int i = 0; i < 2; ++i)
+    for (const auto& r : reports) writer.WriteReport(r.hostTime + i * length, r.ep, r.lastInBatch, r.data.data(), r.data.size());
+  writer.Close();
+  const auto pose = [](const nlohmann::json& b) {
+    const auto p = b["pose"]["position"].get<std::array<double, 3>>();
+    const auto q = b["pose"]["orientation"].get<std::array<double, 4>>();
+    return Eigen::Isometry3d(Eigen::Translation3d(p[0], p[1], p[2]) * Eigen::Quaterniond(q[0], q[1], q[2], q[3]).normalized());
+  };
+  Replay(room, dir);   // learns the room
+  const auto learned = nlohmann::json::parse(ReadFile(room));
+  const Eigen::Matrix3d tilt = Eigen::AngleAxisd(-5 * kRadiansPerDegree, Eigen::Vector3d(1, 0, 0.3).normalized()).toRotationMatrix();
+  auto stored = learned;
+  for (auto& b : stored["rooms"][0]["bases"]) {
+    const bool origin = b["serial"] == 0x58CDC7BB;
+    b["origin"] = origin;
+    b["observations"] = origin ? 1 : 300;
+    b["positionVariance"] = origin ? 0 : 1e-5;
+    b["rotationVariance"] = origin ? 1e-7 : 1e-6;
+    b.erase("gravity");
+    if (!origin) continue;
+    b["levelSamples"] = 200;
+    const Eigen::Quaterniond q(Eigen::Matrix3d(pose(b).rotation() * tilt));
+    b["pose"]["orientation"] = {q.w(), q.x(), q.y(), q.z()};
+  }
+  for (auto& c : stored["baseStations"]) {   // its accelerometer read otherwise too when the room was stored
+    if (c["serial"] != 0x58CDC7BB) continue;
+    const auto g = c["gravity"].get<std::array<double, 3>>();
+    const Eigen::Vector3d was = tilt.transpose() * Eigen::Vector3d(g[0], g[1], g[2]);
+    c["gravity"] = {was.x(), was.y(), was.z()};
+  }
+  std::ofstream(room) << stored.dump();
+  const auto result = Replay(room, dir);
+  EXPECT_TRUE(HasEvent(result, "re-placed after a bump"));
+  const auto now = nlohmann::json::parse(ReadFile(room));
+  for (const auto& a : learned["rooms"][0]["bases"])
+    for (const auto& b : now["rooms"][0]["bases"])
+      if (a["serial"] == b["serial"]) {
+        const Eigen::Isometry3d d = pose(a).inverse() * pose(b);
+        std::printf("%08X: %.0f mm, %.2f deg off\n", a["serial"].get<uint32_t>(), 1000 * d.translation().norm(),
+                    Eigen::AngleAxisd(d.rotation()).angle() * kDegreesPerRadian);
+        EXPECT_LT(d.translation().norm(), 0.03) << std::hex << a["serial"].get<uint32_t>();
+      }
+  std::filesystem::remove_all(dir);
+}
+#endif

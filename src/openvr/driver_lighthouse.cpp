@@ -129,6 +129,7 @@ bool StartUpdaterApp(const std::vector<std::string>& args) { return StartApp("op
 #include "runtime/model_scale.hpp"
 #include <nlohmann/json.hpp>
 #include "raw_alignment.hpp"
+#include "settings_cache.hpp"
 #include "steam_rooms.hpp"
 #include "room_publisher.hpp"
 #include "telemetry_server.hpp"
@@ -1437,6 +1438,7 @@ class Provider : public IServerTrackedDeviceProvider {
     const std::string hostFrameMode = hostFrame ? hostFrame : "";
     steamFrame_ = hostFrameMode == "steamvr";
     steamRooms_ = false;
+    settings_.Clear();   // a session starts with what the files say now
     if (steamvrHost) {
       MigrateSteamVRSettings();  // older versions' SteamVR settings page
       const nlohmann::json settings = ReadSettings();
@@ -1503,6 +1505,12 @@ class Provider : public IServerTrackedDeviceProvider {
     if (steamFrame_ && !reference.empty() && !alignment_.Load(reference, &alignmentError)) Log(alignmentError);
     if (steamRooms_) {
       referencePath_ = reference;
+      if (options.replayPath.empty() || std::getenv("LH_REFERENCE_DB")) {
+        std::string error;
+        if (const int removed = lh::openvr::RemoveUnlistedBases(reference, &error); removed > 0)
+          Log("SteamVR's rooms: took " + std::to_string(removed) + " base station(s) SteamVR doesn't know out of our universes in " + reference);
+        else if (!error.empty()) Log(lh::LogLevel::Warn, error);
+      }
       std::string text;
       {
         std::ifstream f(std::filesystem::u8path(reference), std::ios::binary);
@@ -2495,7 +2503,7 @@ class Provider : public IServerTrackedDeviceProvider {
   };
   BaseSettings ReadBaseSettings() {
     BaseSettings b;
-    const nlohmann::json s = ReadSettings();
+    const nlohmann::json s = settings_.Get(SettingsPath());
     if (const auto it = s.find("baseStations"); it != s.end() && it->is_object()) {
       b.manage = it->value("manage", false);
       b.autoPower = it->value("autoPower", false);
@@ -3080,12 +3088,23 @@ class Provider : public IServerTrackedDeviceProvider {
   static std::string SettingsPath() { return lh::platform::ConfigDirectory() + "/settings.json"; }
   // Body roles set in the overlay, {"LHR-…": "left foot"}: by serial, so a role goes with its tracker.
   static std::string TrackerRolesPath() { return lh::platform::ConfigDirectory() + "/tracker_roles.json"; }
-  static nlohmann::json ReadSettings(const std::string& file = SettingsPath()) {
-    std::ifstream in(lh::platform::FsPath(file));
-    if (!in) return nlohmann::json::object();
+  static std::optional<nlohmann::json> ReadSettingsFile(const std::string& file) {
+    const auto path = lh::platform::FsPath(file);
+    std::ifstream in(path);
+    if (!in) {
+      std::error_code ec;
+      if (std::filesystem::exists(path, ec) || ec) return std::nullopt;
+      return nlohmann::json::object();
+    }
     nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
-    return j.is_object() ? j : nlohmann::json::object();
+    if (!j.is_object()) return std::nullopt;
+    return j;
   }
+  // From the disk, now: only where no poses wait for it. The driver thread takes settings_.Get().
+  static nlohmann::json ReadSettings(const std::string& file = SettingsPath()) {
+    return ReadSettingsFile(file).value_or(nlohmann::json::object());
+  }
+  lh::openvr::SettingsCache settings_{&ReadSettingsFile};
   // Preserve unrelated settings and skip the write if the callback reports no change.
   bool UpdateSettings(const std::function<bool(nlohmann::json&)>& change) { return UpdateSettings(SettingsPath(), change); }
   bool UpdateSettings(const std::string& settingsPath, const std::function<bool(nlohmann::json&)>& change) {
@@ -3111,6 +3130,7 @@ class Provider : public IServerTrackedDeviceProvider {
         if (!out) { Log("cannot write " + settingsPath + ".tmp"); return false; }
       }
       lh::platform::ReplaceFile(temp, path);
+      settings_.Put(settingsPath, std::move(j));
       return true;
     } catch (const std::exception& e) {
       Log(std::string("saving settings failed: ") + e.what());
@@ -3189,7 +3209,7 @@ class Provider : public IServerTrackedDeviceProvider {
       const auto dir = lh::runtime::DriverResourceDirectory("standable");
       if (!dir.empty()) standable_ = lh::openvr::StandableRoles(lh::platform::FsPath(dir).parent_path() / "saves" / "dm_devices.json");
     }
-    const nlohmann::json f = ReadSettings();
+    const nlohmann::json f = settings_.Get(SettingsPath());
     auto number = [&](const char* key, double fallback) {
       const auto it = f.find(key);
       return it != f.end() && it->is_number() ? it->get<double>() : fallback;
@@ -3341,7 +3361,7 @@ class Provider : public IServerTrackedDeviceProvider {
   void ApplyBodyRoles(double height) {
     using namespace lh::runtime;
     using R = lh::BodyRole;
-    const auto file = ReadSettings(TrackerRolesPath());
+    const auto file = settings_.Get(TrackerRolesPath());
     std::set<std::string> present;
     std::map<std::string, std::string> hostSerials;
     BodyRoles hands, manual, steam;
