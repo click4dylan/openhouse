@@ -21,6 +21,11 @@
 #define LH_BUILD_COMMIT ""   // the short commit of a non-release build, "" for a release
 #endif
 #define LH_VERSION_STRING LH_VERSION_BASE LH_BUILD_SUFFIX
+// Whose releases the update checks look at and the installer downloads: this project's, unless the build says
+// otherwise (OPENHOUSE_UPDATE_REPO=<owner>/<name>, cmake/build_id.cmake), as a fork with releases of its own does.
+#ifndef LH_UPDATE_REPO
+#define LH_UPDATE_REPO "YusufOzmen01/openhouse"
+#endif
 
 namespace lh {
 inline constexpr const char* kVersion = LH_VERSION_STRING;
@@ -72,7 +77,7 @@ BuildOrder CompareBuilds(const std::string& a, const std::string& b, Get get) {
   std::string tag = ca.empty() ? a : b;                  // the release side, when there is one
   if (!tag.empty() && tag[0] != 'v' && tag[0] != 'V') tag = "v" + tag;
   const std::string from = ca.empty() ? tag : ca, to = cb.empty() ? tag : cb;
-  const std::string json = get("/repos/YusufOzmen01/openhouse/compare/" + from + "..." + to);
+  const std::string json = get("/repos/" LH_UPDATE_REPO "/compare/" + from + "..." + to);
   const size_t key = json.find("\"status\"");
   if (key == std::string::npos) return BuildOrder::Unknown;
   const size_t colon = json.find(':', key);
