@@ -11,6 +11,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <map>
 #include "platform/platform.hpp"
 #include <random>
@@ -5522,3 +5523,156 @@ TEST(SessionReplay, OriginTiltedWhileNothingRan) {
   std::filesystem::remove_all(dir);
 }
 #endif
+
+#ifdef LH_TEST_USB
+namespace {
+// A replay session on a room map of its own, whose next write can be held: as a slow disk would, at a chosen moment.
+struct HeldSaves {
+  std::string room;
+  std::atomic<bool> holdNext{false}, held{false}, release{false};
+  std::unique_ptr<Session> session;
+
+  explicit HeldSaves(const std::string& name) {
+    room = (std::filesystem::temp_directory_path() / ("lh-test-" + name + "-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
+    std::filesystem::remove(room);
+  }
+  ~HeldSaves() {
+    release = true;
+    session.reset();
+    std::filesystem::remove(room);
+  }
+  bool Start(const std::string& capture) {
+    SessionOptions options;
+    options.beforeRoomWrite = [this] {
+      if (!holdNext.exchange(false)) return;
+      held = true;
+      while (!release) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    };
+    options.replayPath = capture;
+    options.replayRealtime = true;
+    options.roomMapPath = room;
+    session = Session::Create(options);
+    std::string error;
+    return session->Start(&error) && Until([this] { return std::filesystem::exists(room); });
+  }
+  template <class Done>
+  bool Until(Done done) {
+    for (int i = 0; i < 4000 && !done(); ++i) {
+      session->Updates();
+      session->PollEvents();
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return done();
+  }
+  bool HoldASave() {
+    holdNext = true;
+    session->SetBaseBluetooth("LHB-00000001", "LHB-first", "1");
+    return Until([this] { return held.load(); });
+  }
+};
+}  // namespace
+
+// The room map deleted while a save of it is under way: the save doesn't bring it back, and the room is reset as for
+// any deletion (upstream issue 336).
+TEST(SessionReplay, ADeletionDuringASaveStillResetsTheRoom) {
+  const std::string capture = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(capture)) GTEST_SKIP();
+  HeldSaves s("delete-in-save");
+  ASSERT_TRUE(s.Start(capture));
+  ASSERT_TRUE(s.HoldASave());
+  const uint64_t resets = s.session->RoomResets();
+  ASSERT_TRUE(std::filesystem::remove(s.room));
+  s.release = true;
+  EXPECT_TRUE(s.Until([&] { return s.session->RoomResets() > resets; })) << "the deletion was written over";
+}
+
+// The same, with the session ending before it has seen the deletion, a newer save still waiting: stays deleted.
+TEST(SessionReplay, ADeletionBeforeTheEndStaysDeleted) {
+  const std::string capture = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(capture)) GTEST_SKIP();
+  HeldSaves s("delete-at-end");
+  ASSERT_TRUE(s.Start(capture));
+  ASSERT_TRUE(s.HoldASave());
+  s.session->SetBaseBluetooth("LHB-00000001", "LHB-second", "2");
+  ASSERT_TRUE(std::filesystem::remove(s.room));
+  std::thread stop([&] { s.session->Stop(); });
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  s.release = true;
+  stop.join();
+  EXPECT_FALSE(std::filesystem::exists(s.room));
+}
+#endif
+
+#if defined(_WIN32) || defined(__linux__)
+// A deletion racing the write that replaces the room map is never written over (upstream issue 336).
+TEST(RoomMapFile, ARacingDeletionIsNotWrittenOver) {
+  const std::string path = (std::filesystem::temp_directory_path() / ("lh-test-race-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
+  std::atomic<int> start{0}, done{0}, delay{0};
+  std::atomic<bool> stop{false}, removed{false};
+  std::thread deleter([&] {
+    for (int round = 1;; ++round) {
+      while (start < round)
+        if (stop) return;
+      const auto at = std::chrono::steady_clock::now() + std::chrono::microseconds(delay.load());
+      while (std::chrono::steady_clock::now() < at) {}
+      std::error_code ec;
+      removed = std::filesystem::remove(path, ec);
+      done = round;
+    }
+  });
+  std::mt19937 random(1);
+  int broughtBack = 0, rounds = 0;
+  std::string error;
+  for (int i = 1; i <= 500 && RoomMap::Write(path, "{}\n", &error); ++i) {
+    delay = int(random() % 2000);
+    start = i;
+    bool gone = false;
+    RoomMap::Write(path, "{}\n", &error, &gone);
+    while (done < i) std::this_thread::yield();
+    broughtBack += removed && std::filesystem::exists(path);
+    ++rounds;
+  }
+  stop = true;
+  deleter.join();
+  EXPECT_EQ(rounds, 500) << error;
+  EXPECT_EQ(broughtBack, 0);
+  std::filesystem::remove(path);
+}
+#endif
+
+// A crash halfway through that replace leaves the map cut up and the new one whole beside it: the new one is loaded.
+// With the map gone, one beside it isn't brought back: it was deleted.
+TEST(RoomMapFile, ACrashWhileReplacingKeepsTheMap) {
+  const std::string path = (std::filesystem::temp_directory_path() / ("lh-test-halfway-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
+  const std::string text = RoomMap().Text();
+  const auto write = [](const std::string& file, const std::string& what) { std::ofstream(file, std::ios::binary) << what; };
+  const auto read = [](const std::string& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+  };
+  std::string cut = text;
+  cut[0] = 0;
+  write(path, cut);
+  write(path + ".tmp", text);
+  RoomMap map;
+  std::string error;
+  EXPECT_TRUE(map.Load(path, &error)) << error;
+  EXPECT_EQ(read(path), text);
+  write(path, cut);
+  EXPECT_FALSE(map.Load(path, &error)) << "nothing to put it right with";
+  std::filesystem::remove(path);
+  write(path + ".tmp", text);
+  EXPECT_TRUE(map.Load(path, &error)) << error;
+  EXPECT_FALSE(std::filesystem::exists(path));
+  // Longer and shorter ones replace it whole, and leave nothing beside it.
+  std::filesystem::remove(path + ".tmp");
+  ASSERT_TRUE(RoomMap::Write(path, "first", &error)) << error;
+  for (const std::string& next : {std::string(50000, 'a'), std::string("b"), std::string(300, 'c')}) {
+    bool gone = false;
+    EXPECT_TRUE(RoomMap::Write(path, next, &error, &gone)) << error;
+    EXPECT_FALSE(gone);
+    EXPECT_EQ(read(path), next);
+    EXPECT_FALSE(std::filesystem::exists(path + ".tmp"));
+  }
+  std::filesystem::remove(path);
+}

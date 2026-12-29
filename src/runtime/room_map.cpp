@@ -107,7 +107,16 @@ bool RoomMap::Load(const std::string& path, std::string* error) {
   try {
     std::ifstream in(platform::FsPath(path));
     if (!in) { if (error) error->clear(); return true; }
-    const json j = json::parse(in);
+    json j = json::parse(in, nullptr, false);
+    in.close();
+    if (!j.is_object()) {
+      // A crash halfway through Write (platform::ReplaceExistingFile) leaves the new map whole beside it.
+      std::ifstream whole(platform::FsPath(path + ".tmp"));
+      j = json::parse(whole, nullptr, false);
+      whole.close();
+      if (!j.is_object()) throw std::runtime_error("not valid JSON");
+      platform::ReplaceFile(platform::FsPath(path + ".tmp"), platform::FsPath(path));
+    }
     std::vector<Room> rooms;
     for (const auto& r : j.at("rooms")) {
       Room room;
@@ -243,7 +252,7 @@ std::string RoomMap::Text() const {
     return j.dump(2) + "\n";
 }
 
-bool RoomMap::Save(const std::string& path, std::string* error) const {
+bool RoomMap::Save(const std::string& path, std::string* error, bool* deleted) const {
   std::string text;
   try {
     text = Text();
@@ -251,10 +260,10 @@ bool RoomMap::Save(const std::string& path, std::string* error) const {
     if (error) *error = std::string("saving room map ") + path + ": " + e.what();
     return false;
   }
-  return Write(path, text, error);
+  return Write(path, text, error, deleted);
 }
 
-bool RoomMap::Write(const std::string& path, const std::string& text, std::string* error) {
+bool RoomMap::Write(const std::string& path, const std::string& text, std::string* error, bool* deleted) {
   try {
     const std::filesystem::path target(path);
     if (target.has_parent_path()) std::filesystem::create_directories(target.parent_path());
@@ -265,7 +274,16 @@ bool RoomMap::Write(const std::string& path, const std::string& text, std::strin
       out.close();  // a write error can show only when the buffer goes out
       if (!out) throw std::runtime_error("write failed");
     }
-    platform::ReplaceFile(temp, target);
+    // The file can be deleted while it's written: with `deleted`, only one still there is replaced.
+    if (!deleted) {
+      platform::ReplaceFile(temp, target);
+    } else if (!platform::ReplaceExistingFile(platform::FsPath(temp), platform::FsPath(path))) {
+      std::error_code ec;
+      std::filesystem::remove(platform::FsPath(temp), ec);
+      *deleted = true;
+      if (error) error->clear();
+      return false;
+    }
     if (error) error->clear();
     return true;
   } catch (const std::exception& e) {
