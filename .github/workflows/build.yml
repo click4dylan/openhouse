@@ -26,6 +26,8 @@ env:
   # Release builds (the plain version): only through build-and-sign.yml. Every other run builds with the commit in
   # the version (scripts/build-*.sh).
   RELEASE_FLAG: ${{ inputs.release && '--release' || '' }}
+  # This fork's builds look for updates in this fork's releases. Only here: not for pull requests to the original.
+  OPENHOUSE_UPDATE_REPO: click4dylan/openhouse
   LIGHTHOUSE_TAG: 2.2.0
   LIGHTHOUSE_HEADER_SHA256: 4ba763d111f90af32fa0203aa2a0ffbcc9f530155d0b9d8709ab60a0b011c023
   # ShayBox's Lighthouse library, built here (lighthouse-ble) from a commit past LIGHTHOUSE_TAG: its 1.0 station sleep
