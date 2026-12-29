@@ -1,6 +1,7 @@
 #include "self_update.hpp"
 
 #include <lh/github.hpp>
+#include <lh/version.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -32,7 +33,7 @@ constexpr const char* kPlatform = "linux";
 constexpr const char* kSuffix = ".tar.gz";
 constexpr const char* kInstaller = "openhouse-installer";
 #endif
-constexpr const char* kDownloads = "https://github.com/YusufOzmen01/openhouse/releases/download/";
+constexpr const char* kDownloads = "https://github.com/" LH_UPDATE_REPO "/releases/download/";
 
 // The string value after "key": at or after `from`.
 std::string Value(const std::string& json, const std::string& key, size_t from = 0) {
@@ -119,7 +120,7 @@ fs::path DownloadLatestPackage(const std::function<void(float, const std::string
     *tag = "local package";
   } else {
     status(0, "Finding the latest release");
-    const std::string json = lh::GithubGet("/repos/YusufOzmen01/openhouse/releases/latest");
+    const std::string json = lh::GithubGet("/repos/" LH_UPDATE_REPO "/releases/latest");
     *tag = Value(json, "tag_name");
     const std::string url = AssetUrl(json);
     if (tag->empty() || url.empty()) throw std::runtime_error("Couldn't find the latest release on GitHub. Check your connection and try again");
