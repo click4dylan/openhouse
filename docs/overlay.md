@@ -111,6 +111,8 @@ When a new version is out, a popup shows up once when the overlay starts, and an
 
 <img src="../images/overlay-update.png" alt="An update in the overlay" width="720">
 
+When a dongle or a device that's on has different firmware than openhouse came with, a line like **6 firmware updates** shows at the top left. Click it for the list, with **Update** (opens the firmware updater on your desktop) and **Ignore** (until SteamVR starts again). Devices that are off aren't counted, **Show turned off devices** at the bottom lists them.
+
 When a SteamVR update replaced openhouse's driver, a red bar on top of every page offers **Fix**, **Uninstall openhouse** and **Ignore**, see [When a SteamVR update replaces openhouse](../README.md#when-a-steamvr-update-replaces-openhouse).
 
 <img src="../images/overlay-broken.png" alt="A SteamVR update replaced openhouse" width="720">

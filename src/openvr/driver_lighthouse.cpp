@@ -1734,7 +1734,10 @@ class Provider : public IServerTrackedDeviceProvider {
         PublishRecording(path, false, sidecar);
       } catch (const std::exception& e) { Log(e.what()); }
     }
-    if (session_) session_->Stop();
+    if (session_) {
+      session_->Stop();
+      for (const auto& e : session_->PollEvents()) Log(e.level, e.text, e.serial);   // a last save that failed
+    }
     step("session");
     session_.reset();
     g_recorder.Close();

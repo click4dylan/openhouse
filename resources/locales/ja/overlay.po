@@ -5,1647 +5,1683 @@ msgstr ""
 "X-Language-Name: 日本語\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: apps/openhouse-overlay/driver_check.cpp:106
+#: apps/openhouse-overlay/driver_check.cpp:107
 msgid "Run the openhouse installer again"
 msgstr "openhouse インストーラーをもう一度起動してください"
 
-#: apps/openhouse-overlay/driver_check.cpp:127
-#: apps/openhouse-overlay/driver_check.cpp:151
+#: apps/openhouse-overlay/driver_check.cpp:128
+#: apps/openhouse-overlay/driver_check.cpp:152
 msgid "Couldn't start the installer"
 msgstr "インストーラーを起動できません"
 
-#: apps/openhouse-overlay/driver_check.cpp:171
+#: apps/openhouse-overlay/driver_check.cpp:172
 msgid "A SteamVR update replaced the openhouse driver."
 msgstr "SteamVR の更新により、openhouse ドライバーが置き換えられました。"
 
-#: apps/openhouse-overlay/driver_check.cpp:172
+#: apps/openhouse-overlay/driver_check.cpp:173
 #, c-format
 msgid "These need a firmware update:\n%s"
 msgstr "次のデバイスはファームウェアの更新が必要です。\n%s"
 
-#: apps/openhouse-overlay/driver_check.cpp:173
+#: apps/openhouse-overlay/driver_check.cpp:174
 #, c-format
 msgid "openhouse %s is available (you have v%s)."
 msgstr "openhouse %s が利用できます（現在のバージョンは v%s）。"
 
-#: apps/openhouse-overlay/driver_check.cpp:176
-#: apps/openhouse-overlay/ui.cpp:559
+#: apps/openhouse-overlay/driver_check.cpp:177
+#: apps/openhouse-overlay/ui.cpp:652
 msgid "Uninstall openhouse?"
 msgstr "openhouse をアンインストールしますか？"
 
-#: apps/openhouse-overlay/driver_check.cpp:177
-#: apps/openhouse-overlay/ui.cpp:559
+#: apps/openhouse-overlay/driver_check.cpp:178
+#: apps/openhouse-overlay/ui.cpp:652
 msgid "Fix openhouse?"
 msgstr "openhouse ドライバーを修復しますか？"
 
-#: apps/openhouse-overlay/driver_check.cpp:178
-#: apps/openhouse-overlay/ui.cpp:559
+#: apps/openhouse-overlay/driver_check.cpp:179
 msgid "Update the firmware?"
 msgstr "ファームウェアを更新しますか？"
 
-#: apps/openhouse-overlay/driver_check.cpp:179
-#: apps/openhouse-overlay/ui.cpp:560
+#: apps/openhouse-overlay/driver_check.cpp:180
+#: apps/openhouse-overlay/ui.cpp:653
 #, c-format
 msgid "Update openhouse to %s?"
 msgstr "openhouse を %s に更新しますか？"
 
-#: apps/openhouse-overlay/driver_check.cpp:181
+#: apps/openhouse-overlay/driver_check.cpp:182
 msgid "The firmware updater opens on your desktop."
 msgstr "デスクトップでファームウェア更新ツールが開きます。"
 
-#: apps/openhouse-overlay/driver_check.cpp:183
+#: apps/openhouse-overlay/driver_check.cpp:184
 #, c-format
 msgid "VR will shut down. These will be closed:\n%s"
 msgstr "VR を終了し、次のプログラムを閉じます。\n%s"
 
-#: apps/openhouse-overlay/driver_check.cpp:184
+#: apps/openhouse-overlay/driver_check.cpp:185
 msgid "Your room and settings are kept."
 msgstr "ルーム設定とその他の設定は保持されます。"
 
-#: apps/openhouse-overlay/driver_check.cpp:315
 #: apps/openhouse-overlay/driver_check.cpp:316
-#: apps/openhouse-overlay/ui.cpp:482
-#: apps/openhouse-overlay/ui.cpp:486
+#: apps/openhouse-overlay/driver_check.cpp:317
+#: apps/openhouse-overlay/ui.cpp:498
+#: apps/openhouse-overlay/ui.cpp:502
 msgid "Ignore"
 msgstr "無視"
 
-#: apps/openhouse-overlay/driver_check.cpp:316
-#: apps/openhouse-overlay/driver_check.cpp:320
-#: apps/openhouse-overlay/ui.cpp:519
-#: apps/openhouse-overlay/ui.cpp:571
+#: apps/openhouse-overlay/driver_check.cpp:317
+#: apps/openhouse-overlay/driver_check.cpp:321
+#: apps/openhouse-overlay/ui.cpp:613
+#: apps/openhouse-overlay/ui.cpp:660
 msgid "Fix"
 msgstr "修復"
 
-#: apps/openhouse-overlay/driver_check.cpp:373
-#: apps/openhouse-overlay/ui.cpp:515
+#: apps/openhouse-overlay/driver_check.cpp:374
+#: apps/openhouse-overlay/ui.cpp:609
 msgid "A SteamVR update replaced the openhouse driver"
 msgstr "SteamVR の更新で openhouse ドライバーが置き換えられました"
 
-#: apps/openhouse-overlay/driver_check.cpp:374
+#: apps/openhouse-overlay/driver_check.cpp:375
 msgid "Dongle or device firmware needs an update"
 msgstr "ドングルまたはデバイスのファームウェアを更新してください"
 
-#: apps/openhouse-overlay/driver_check.cpp:375
-#: apps/openhouse-overlay/ui.cpp:545
+#: apps/openhouse-overlay/driver_check.cpp:376
+#: apps/openhouse-overlay/ui.cpp:639
 #, c-format
 msgid "openhouse %s is available"
 msgstr "openhouse %s が利用できます"
 
-#: apps/openhouse-overlay/ui.cpp:72
+#: apps/openhouse-overlay/ui.cpp:71
 msgid "Controller (left)"
 msgstr "コントローラー（左）"
 
-#: apps/openhouse-overlay/ui.cpp:72
+#: apps/openhouse-overlay/ui.cpp:71
 msgid "Tracker (left)"
 msgstr "トラッカー（左）"
 
-#: apps/openhouse-overlay/ui.cpp:73
+#: apps/openhouse-overlay/ui.cpp:72
 msgid "Controller (right)"
 msgstr "コントローラー（右）"
 
-#: apps/openhouse-overlay/ui.cpp:73
+#: apps/openhouse-overlay/ui.cpp:72
 msgid "Tracker (right)"
 msgstr "トラッカー（右）"
 
-#: apps/openhouse-overlay/ui.cpp:74
+#: apps/openhouse-overlay/ui.cpp:73
 msgid "Headset"
 msgstr "ヘッドセット"
 
-#: apps/openhouse-overlay/ui.cpp:79
+#: apps/openhouse-overlay/ui.cpp:78
 #, c-format
 msgid "Channel %s (%s)"
 msgstr "チャンネル %s（%s）"
 
-#: apps/openhouse-overlay/ui.cpp:96
+#: apps/openhouse-overlay/ui.cpp:95
 msgid "Estimated (covered)"
 msgstr "推定位置（遮蔽中）"
 
-#: apps/openhouse-overlay/ui.cpp:97
+#: apps/openhouse-overlay/ui.cpp:96
 msgid "Tracking"
 msgstr "トラッキング中"
 
-#: apps/openhouse-overlay/ui.cpp:98
+#: apps/openhouse-overlay/ui.cpp:97
 msgid "Coasting"
 msgstr "慣性で補間中"
 
-#: apps/openhouse-overlay/ui.cpp:99
+#: apps/openhouse-overlay/ui.cpp:98
 msgid "Lost"
 msgstr "ロスト"
 
-#: apps/openhouse-overlay/ui.cpp:100
+#: apps/openhouse-overlay/ui.cpp:99
 msgid "Acquiring"
 msgstr "位置を検出中"
 
-#: apps/openhouse-overlay/ui.cpp:101
+#: apps/openhouse-overlay/ui.cpp:100
 msgid "No light"
 msgstr "受光待ち"
 
-#: apps/openhouse-overlay/ui.cpp:111
+#: apps/openhouse-overlay/ui.cpp:110
 msgid "Not seen"
 msgstr "未検出"
 
-#: apps/openhouse-overlay/ui.cpp:112
+#: apps/openhouse-overlay/ui.cpp:111
 msgid "Origin"
 msgstr "基準点"
 
-#: apps/openhouse-overlay/ui.cpp:113
+#: apps/openhouse-overlay/ui.cpp:112
 msgid "Locked"
 msgstr "固定済み"
 
-#: apps/openhouse-overlay/ui.cpp:114
+#: apps/openhouse-overlay/ui.cpp:113
 msgid "Not placed"
 msgstr "位置未確定"
 
-#: apps/openhouse-overlay/ui.cpp:115
+#: apps/openhouse-overlay/ui.cpp:114
 #, c-format
 msgid "Placed (%.1f mm)"
 msgstr "位置確定（%.1f mm）"
 
-#: apps/openhouse-overlay/ui.cpp:116
+#: apps/openhouse-overlay/ui.cpp:115
 #, c-format
 msgid "Learning (%.0f mm, needs %.0f)"
 msgstr "学習中（%.0f mm、目標 %.0f mm）"
 
-#: apps/openhouse-overlay/ui.cpp:283
+#: apps/openhouse-overlay/ui.cpp:294
 #, c-format
 msgid "%s failed"
 msgstr "%s に失敗しました"
 
-#: apps/openhouse-overlay/ui.cpp:296
-#: apps/openhouse-overlay/ui.cpp:2330
-#: apps/openhouse-overlay/ui.cpp:2527
+#: apps/openhouse-overlay/ui.cpp:307
+#: apps/openhouse-overlay/ui.cpp:2444
+#: apps/openhouse-overlay/ui.cpp:2636
 msgid "Your height"
 msgstr "身長"
 
-#: apps/openhouse-overlay/ui.cpp:344
-#: apps/openhouse-overlay/ui.cpp:399
+#: apps/openhouse-overlay/ui.cpp:355
+#: apps/openhouse-overlay/ui.cpp:410
 msgid "Save last 5 minutes"
 msgstr "直近 5 分間を保存"
 
-#: apps/openhouse-overlay/ui.cpp:344
-#: apps/openhouse-overlay/ui.cpp:399
+#: apps/openhouse-overlay/ui.cpp:355
+#: apps/openhouse-overlay/ui.cpp:410
 msgid "Saving recording..."
 msgstr "記録を保存中…"
 
-#: apps/openhouse-overlay/ui.cpp:344
-#: apps/openhouse-overlay/ui.cpp:408
-#: apps/openhouse-overlay/ui.cpp:409
+#: apps/openhouse-overlay/ui.cpp:355
+#: apps/openhouse-overlay/ui.cpp:419
+#: apps/openhouse-overlay/ui.cpp:420
 msgid "Record session"
 msgstr "セッションを記録"
 
-#: apps/openhouse-overlay/ui.cpp:344
-#: apps/openhouse-overlay/ui.cpp:408
-#: apps/openhouse-overlay/ui.cpp:409
+#: apps/openhouse-overlay/ui.cpp:355
+#: apps/openhouse-overlay/ui.cpp:419
+#: apps/openhouse-overlay/ui.cpp:420
 msgid "Stop recording"
 msgstr "記録を停止"
 
-#: apps/openhouse-overlay/ui.cpp:344
-#: apps/openhouse-overlay/ui.cpp:414
+#: apps/openhouse-overlay/ui.cpp:355
+#: apps/openhouse-overlay/ui.cpp:425
 msgid "Reset room"
 msgstr "ルームをリセット"
 
-#: apps/openhouse-overlay/ui.cpp:347
-#: apps/openhouse-overlay/ui.cpp:369
-#: apps/openhouse-overlay/ui.cpp:2201
-#: apps/openhouse-overlay/ui.cpp:2233
+#: apps/openhouse-overlay/ui.cpp:358
+#: apps/openhouse-overlay/ui.cpp:380
+#: apps/openhouse-overlay/ui.cpp:2313
+#: apps/openhouse-overlay/ui.cpp:2346
 msgid "Tracker estimation"
 msgstr "トラッカー推定"
 
-#: apps/openhouse-overlay/ui.cpp:347
-#: apps/openhouse-overlay/ui.cpp:368
-#: apps/openhouse-overlay/ui.cpp:699
-#: apps/openhouse-overlay/ui.cpp:1168
+#: apps/openhouse-overlay/ui.cpp:358
+#: apps/openhouse-overlay/ui.cpp:379
+#: apps/openhouse-overlay/ui.cpp:788
+#: apps/openhouse-overlay/ui.cpp:1257
 msgid "Base stations"
 msgstr "ベースステーション"
 
-#: apps/openhouse-overlay/ui.cpp:368
-#: apps/openhouse-overlay/ui.cpp:1453
+#: apps/openhouse-overlay/ui.cpp:379
+#: apps/openhouse-overlay/ui.cpp:1542
 msgid "Dongles"
 msgstr "ドングル"
 
-#: apps/openhouse-overlay/ui.cpp:369
-#: apps/openhouse-overlay/ui.cpp:1711
+#: apps/openhouse-overlay/ui.cpp:380
+#: apps/openhouse-overlay/ui.cpp:1800
 msgid "Room map"
 msgstr "ルームマップ"
 
-#: apps/openhouse-overlay/ui.cpp:370
-#: apps/openhouse-overlay/ui.cpp:1784
+#: apps/openhouse-overlay/ui.cpp:381
+#: apps/openhouse-overlay/ui.cpp:1873
 msgid "Settings"
 msgstr "設定"
 
-#: apps/openhouse-overlay/ui.cpp:370
-#: apps/openhouse-overlay/ui.cpp:1838
+#: apps/openhouse-overlay/ui.cpp:381
+#: apps/openhouse-overlay/ui.cpp:1927
 msgid "Debug"
 msgstr "デバッグ"
 
-#: apps/openhouse-overlay/ui.cpp:401
+#: apps/openhouse-overlay/ui.cpp:412
 msgid "Saves a bug report with the last 5 minutes of tracking data"
 msgstr "直近 5 分間のトラッキングデータを含むバグレポートを保存します"
 
-#: apps/openhouse-overlay/ui.cpp:411
+#: apps/openhouse-overlay/ui.cpp:422
 msgid "Stops and saves a bug report with the recording"
 msgstr "記録を停止して、記録データ付きのバグレポートを保存します"
 
-#: apps/openhouse-overlay/ui.cpp:411
+#: apps/openhouse-overlay/ui.cpp:422
 msgid "Records the raw tracking data for a bug report"
 msgstr "バグレポート用にトラッキングの生データを記録します"
 
-#: apps/openhouse-overlay/ui.cpp:414
-#: apps/openhouse-overlay/ui.cpp:416
+#: apps/openhouse-overlay/ui.cpp:425
+#: apps/openhouse-overlay/ui.cpp:429
 msgid "Reset the room?"
 msgstr "ルームをリセットしますか？"
 
-#: apps/openhouse-overlay/ui.cpp:416
-msgid "All base stations will be learned again."
-msgstr "すべてのベースステーションの位置を学習し直します。"
+#: apps/openhouse-overlay/ui.cpp:426
+msgid "Relearns the base stations of the room in use; your other rooms are kept"
+msgstr ""
 
 #: apps/openhouse-overlay/ui.cpp:427
+msgid "Reset all rooms"
+msgstr ""
+
+#: apps/openhouse-overlay/ui.cpp:427
+#: apps/openhouse-overlay/ui.cpp:431
+msgid "Reset all rooms?"
+msgstr ""
+
+#: apps/openhouse-overlay/ui.cpp:429
+msgid "The base stations of the room in use will be learned again. Other rooms are kept."
+msgstr ""
+
+#: apps/openhouse-overlay/ui.cpp:431
+msgid "Every room is forgotten and all base stations will be learned again."
+msgstr ""
+
+#: apps/openhouse-overlay/ui.cpp:443
 msgid "vrserver.txt not found"
 msgstr "vrserver.txt が見つかりません"
 
-#: apps/openhouse-overlay/ui.cpp:430
+#: apps/openhouse-overlay/ui.cpp:446
 msgid "Copied vrserver.txt"
 msgstr "vrserver.txt をコピーしました"
 
-#: apps/openhouse-overlay/ui.cpp:440
-#: apps/openhouse-overlay/ui.cpp:469
+#: apps/openhouse-overlay/ui.cpp:456
+#: apps/openhouse-overlay/ui.cpp:485
 msgid "Close"
 msgstr "閉じる"
 
-#: apps/openhouse-overlay/ui.cpp:454
-#: apps/openhouse-overlay/ui.cpp:455
+#: apps/openhouse-overlay/ui.cpp:470
+#: apps/openhouse-overlay/ui.cpp:471
 msgid "Bug report"
 msgstr "バグレポート"
 
-#: apps/openhouse-overlay/ui.cpp:457
+#: apps/openhouse-overlay/ui.cpp:473
 msgid "Couldn't save the bug report"
 msgstr "バグレポートを保存できませんでした"
 
-#: apps/openhouse-overlay/ui.cpp:460
+#: apps/openhouse-overlay/ui.cpp:476
 msgid "Saved to:"
 msgstr "保存先"
 
-#: apps/openhouse-overlay/ui.cpp:466
+#: apps/openhouse-overlay/ui.cpp:482
 msgid "Open folder"
 msgstr "フォルダーを開く"
 
-#: apps/openhouse-overlay/ui.cpp:480
+#: apps/openhouse-overlay/ui.cpp:496
 #, c-format
 msgid "%s available"
 msgstr "%s に更新可能"
 
-#: apps/openhouse-overlay/ui.cpp:494
+#: apps/openhouse-overlay/ui.cpp:521
+#, c-format
+msgid "%d firmware update"
+msgid_plural "%d firmware updates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/openhouse-overlay/ui.cpp:545
+#, c-format
+msgid "Slot %d on dongle"
+msgstr ""
+
+#: apps/openhouse-overlay/ui.cpp:560
 msgid "Firmware update needed"
 msgstr "ファームウェアの更新が必要です"
 
-#: apps/openhouse-overlay/ui.cpp:540
-#: apps/openhouse-overlay/ui.cpp:555
+#: apps/openhouse-overlay/ui.cpp:565
+msgid "The firmware updater opens on your desktop"
+msgstr "ファームウェア更新ツールがデスクトップで開きます"
+
+#: apps/openhouse-overlay/ui.cpp:588
+msgid "Hide turned off devices"
+msgstr ""
+
+#: apps/openhouse-overlay/ui.cpp:589
+#, c-format
+msgid "Show turned off devices (%d)"
+msgstr ""
+
+#: apps/openhouse-overlay/ui.cpp:634
+#: apps/openhouse-overlay/ui.cpp:649
 msgid "Confirm"
 msgstr "確認"
 
-#: apps/openhouse-overlay/ui.cpp:547
+#: apps/openhouse-overlay/ui.cpp:641
 #, c-format
 msgid "You have v%s"
 msgstr "現在のバージョン v%s"
 
-#: apps/openhouse-overlay/ui.cpp:563
-msgid "The firmware updater opens on your desktop"
-msgstr "ファームウェア更新ツールがデスクトップで開きます"
-
-#: apps/openhouse-overlay/ui.cpp:565
+#: apps/openhouse-overlay/ui.cpp:655
 msgid "VR will shut down. These will be closed:"
 msgstr "VR が終了します。以下が閉じられます："
 
-#: apps/openhouse-overlay/ui.cpp:568
+#: apps/openhouse-overlay/ui.cpp:657
 msgid "Your room and settings are kept"
 msgstr "ルーム情報と設定は保持されます"
 
-#: apps/openhouse-overlay/ui.cpp:569
+#: apps/openhouse-overlay/ui.cpp:658
 msgid "The changelog opens on your desktop"
 msgstr "変更履歴がデスクトップで開きます"
 
-#: apps/openhouse-overlay/ui.cpp:627
+#: apps/openhouse-overlay/ui.cpp:716
 msgid "Not connected to the driver"
 msgstr "ドライバーに接続されていません"
 
-#: apps/openhouse-overlay/ui.cpp:636
+#: apps/openhouse-overlay/ui.cpp:725
 msgid "Room: no base stations"
 msgstr "ルーム：ベースステーションが見つかりません"
 
-#: apps/openhouse-overlay/ui.cpp:637
+#: apps/openhouse-overlay/ui.cpp:726
 #, c-format
 msgid "Room: %s (%d / %d placed)"
 msgstr "ルーム：%s（%d / %d 台の位置確定）"
 
-#: apps/openhouse-overlay/ui.cpp:637
-#: apps/openhouse-overlay/ui.cpp:1731
-#: apps/openhouse-overlay/ui.cpp:2169
+#: apps/openhouse-overlay/ui.cpp:726
+#: apps/openhouse-overlay/ui.cpp:1820
+#: apps/openhouse-overlay/ui.cpp:2267
 msgid "Ready"
 msgstr "準備完了"
 
-#: apps/openhouse-overlay/ui.cpp:637
-#: apps/openhouse-overlay/ui.cpp:1731
+#: apps/openhouse-overlay/ui.cpp:726
+#: apps/openhouse-overlay/ui.cpp:1820
 msgid "Learning"
 msgstr "学習中"
 
-#: apps/openhouse-overlay/ui.cpp:645
+#: apps/openhouse-overlay/ui.cpp:734
 #, c-format
 msgid "Runtime: %s"
 msgstr "ランタイム：%s"
 
-#: apps/openhouse-overlay/ui.cpp:646
+#: apps/openhouse-overlay/ui.cpp:735
 #, c-format
 msgid "Driver: v%s"
 msgstr "ドライバー：v%s"
 
-#: apps/openhouse-overlay/ui.cpp:647
+#: apps/openhouse-overlay/ui.cpp:736
 msgid "Recording"
 msgstr "記録中"
 
-#: apps/openhouse-overlay/ui.cpp:653
-#: apps/openhouse-overlay/ui.cpp:762
+#: apps/openhouse-overlay/ui.cpp:742
+#: apps/openhouse-overlay/ui.cpp:851
 msgid "No devices"
 msgstr "デバイスがありません"
 
-#: apps/openhouse-overlay/ui.cpp:659
-#: apps/openhouse-overlay/ui.cpp:703
+#: apps/openhouse-overlay/ui.cpp:748
+#: apps/openhouse-overlay/ui.cpp:792
 msgid "Serial"
 msgstr "シリアル番号"
 
-#: apps/openhouse-overlay/ui.cpp:662
+#: apps/openhouse-overlay/ui.cpp:751
 msgid "Bases"
 msgstr "BS 数"
 
-#: apps/openhouse-overlay/ui.cpp:663
-#: apps/openhouse-overlay/ui.cpp:793
+#: apps/openhouse-overlay/ui.cpp:752
+#: apps/openhouse-overlay/ui.cpp:882
 msgid "Primary base"
 msgstr "メインのベースステーション"
 
-#: apps/openhouse-overlay/ui.cpp:700
-#: apps/openhouse-overlay/ui.cpp:1181
+#: apps/openhouse-overlay/ui.cpp:789
+#: apps/openhouse-overlay/ui.cpp:1270
 msgid "No base stations"
 msgstr "ベースステーションがありません"
 
-#: apps/openhouse-overlay/ui.cpp:702
+#: apps/openhouse-overlay/ui.cpp:791
 msgid "Base station"
 msgstr "ベースステーション"
 
-#: apps/openhouse-overlay/ui.cpp:705
-#: apps/openhouse-overlay/ui.cpp:1225
+#: apps/openhouse-overlay/ui.cpp:794
+#: apps/openhouse-overlay/ui.cpp:1314
 msgid "Seen by"
 msgstr "検出デバイス"
 
-#: apps/openhouse-overlay/ui.cpp:706
-#: apps/openhouse-overlay/ui.cpp:1217
-#: apps/openhouse-overlay/ui.cpp:1218
+#: apps/openhouse-overlay/ui.cpp:795
+#: apps/openhouse-overlay/ui.cpp:1306
+#: apps/openhouse-overlay/ui.cpp:1307
 msgid "Faults"
 msgstr "異常"
 
-#: apps/openhouse-overlay/ui.cpp:712
-#: apps/openhouse-overlay/ui.cpp:1189
+#: apps/openhouse-overlay/ui.cpp:801
+#: apps/openhouse-overlay/ui.cpp:1278
 msgid "Channel ?"
 msgstr "チャンネル不明"
 
-#: apps/openhouse-overlay/ui.cpp:712
-#: apps/openhouse-overlay/ui.cpp:1189
+#: apps/openhouse-overlay/ui.cpp:801
+#: apps/openhouse-overlay/ui.cpp:1278
 #, c-format
 msgid "Channel %s"
 msgstr "チャンネル %s"
 
-#: apps/openhouse-overlay/ui.cpp:732
+#: apps/openhouse-overlay/ui.cpp:821
 msgid "Copy vrserver logs"
 msgstr "vrserver ログをコピー"
 
-#: apps/openhouse-overlay/ui.cpp:744
+#: apps/openhouse-overlay/ui.cpp:833
 msgid "Tracker name not saved: driver connection changed"
 msgstr "トラッカー名を保存できませんでした：ドライバーとの接続が変更されました"
 
-#: apps/openhouse-overlay/ui.cpp:749
+#: apps/openhouse-overlay/ui.cpp:838
 #, c-format
 msgid "Tracker name is too long (%d bytes at most)"
 msgstr "トラッカー名が長すぎます（最大 %d バイト）"
 
-#: apps/openhouse-overlay/ui.cpp:753
-#: apps/openhouse-overlay/ui.cpp:812
-#: apps/openhouse-overlay/ui.cpp:823
+#: apps/openhouse-overlay/ui.cpp:842
+#: apps/openhouse-overlay/ui.cpp:901
+#: apps/openhouse-overlay/ui.cpp:912
 msgid "Tracker name"
 msgstr "トラッカー名"
 
-#: apps/openhouse-overlay/ui.cpp:755
+#: apps/openhouse-overlay/ui.cpp:844
 msgid "Tracker name is not valid UTF-8"
 msgstr "トラッカー名が有効な UTF-8 ではありません"
 
-#: apps/openhouse-overlay/ui.cpp:779
+#: apps/openhouse-overlay/ui.cpp:868
 msgid "No device selected"
 msgstr "デバイスが選択されていません"
 
-#: apps/openhouse-overlay/ui.cpp:791
+#: apps/openhouse-overlay/ui.cpp:880
 #, c-format
 msgid "%d%% (charging)"
 msgstr "%d%%（充電中）"
 
-#: apps/openhouse-overlay/ui.cpp:795
-#: apps/openhouse-overlay/ui.cpp:1215
+#: apps/openhouse-overlay/ui.cpp:884
+#: apps/openhouse-overlay/ui.cpp:1304
 msgid "Position"
 msgstr "位置"
 
-#: apps/openhouse-overlay/ui.cpp:796
+#: apps/openhouse-overlay/ui.cpp:885
 msgid "Speed"
 msgstr "速度"
 
-#: apps/openhouse-overlay/ui.cpp:801
+#: apps/openhouse-overlay/ui.cpp:890
 msgid "Rename tracker"
 msgstr "トラッカー名を変更"
 
-#: apps/openhouse-overlay/ui.cpp:808
+#: apps/openhouse-overlay/ui.cpp:897
 msgid "Couldn't open SteamVR keyboard"
 msgstr "SteamVR キーボードを開けませんでした"
 
-#: apps/openhouse-overlay/ui.cpp:817
+#: apps/openhouse-overlay/ui.cpp:906
 msgid "Clear name"
 msgstr "名前をクリア"
 
-#: apps/openhouse-overlay/ui.cpp:826
+#: apps/openhouse-overlay/ui.cpp:915
 msgid "Save"
 msgstr "保存"
 
-#: apps/openhouse-overlay/ui.cpp:838
+#: apps/openhouse-overlay/ui.cpp:927
 msgid "Actions"
 msgstr "操作"
 
-#: apps/openhouse-overlay/ui.cpp:841
+#: apps/openhouse-overlay/ui.cpp:930
 msgid "Vibrate"
 msgstr "振動させる"
 
-#: apps/openhouse-overlay/ui.cpp:841
+#: apps/openhouse-overlay/ui.cpp:930
 #, c-format
 msgid "Identify %s"
 msgstr "%s を識別"
 
-#: apps/openhouse-overlay/ui.cpp:843
+#: apps/openhouse-overlay/ui.cpp:932
 msgid "Power off"
 msgstr "電源を切る"
 
-#: apps/openhouse-overlay/ui.cpp:843
-#: apps/openhouse-overlay/ui.cpp:845
+#: apps/openhouse-overlay/ui.cpp:932
+#: apps/openhouse-overlay/ui.cpp:934
 msgid "Power off?"
 msgstr "電源を切りますか？"
 
-#: apps/openhouse-overlay/ui.cpp:845
+#: apps/openhouse-overlay/ui.cpp:934
 #, c-format
 msgid "Turn %s off?"
 msgstr "%s の電源を切りますか？"
 
-#: apps/openhouse-overlay/ui.cpp:846
+#: apps/openhouse-overlay/ui.cpp:935
 #, c-format
 msgid "Power off %s"
 msgstr "%s の電源を切る"
 
-#: apps/openhouse-overlay/ui.cpp:849
-#: apps/openhouse-overlay/ui.cpp:1819
+#: apps/openhouse-overlay/ui.cpp:938
+#: apps/openhouse-overlay/ui.cpp:1908
 msgid "Enabled"
 msgstr "有効"
 
-#: apps/openhouse-overlay/ui.cpp:850
+#: apps/openhouse-overlay/ui.cpp:939
 msgid "Not tracked while off"
 msgstr "無効にするとトラッキングを停止します"
 
-#: apps/openhouse-overlay/ui.cpp:852
+#: apps/openhouse-overlay/ui.cpp:941
 #, c-format
 msgid "Enable %s"
 msgstr "%s を有効にする"
 
-#: apps/openhouse-overlay/ui.cpp:852
+#: apps/openhouse-overlay/ui.cpp:941
 #, c-format
 msgid "Disable %s"
 msgstr "%s を無効にする"
 
-#: apps/openhouse-overlay/ui.cpp:855
+#: apps/openhouse-overlay/ui.cpp:944
 msgid "Disable IMU (optical only, use only if faulty IMU)"
 msgstr "IMU を無効にする（光学式のみ、IMU 故障時のみ使用）"
 
-#: apps/openhouse-overlay/ui.cpp:856
+#: apps/openhouse-overlay/ui.cpp:945
 #, c-format
 msgid "IMU off %s"
 msgstr "%s の IMU をオフ"
 
-#: apps/openhouse-overlay/ui.cpp:856
+#: apps/openhouse-overlay/ui.cpp:945
 #, c-format
 msgid "IMU on %s"
 msgstr "%s の IMU をオン"
 
-#: apps/openhouse-overlay/ui.cpp:857
+#: apps/openhouse-overlay/ui.cpp:946
 msgid "For a device with a broken IMU"
 msgstr "IMU が故障したデバイス向け"
 
-#: apps/openhouse-overlay/ui.cpp:862
+#: apps/openhouse-overlay/ui.cpp:951
 msgid "Keep when covered"
 msgstr "隠れても保持"
 
-#: apps/openhouse-overlay/ui.cpp:864
+#: apps/openhouse-overlay/ui.cpp:953
 #, c-format
 msgid "Keep %s when covered"
 msgstr "%s を隠れても保持"
 
-#: apps/openhouse-overlay/ui.cpp:864
+#: apps/openhouse-overlay/ui.cpp:953
 #, c-format
 msgid "Don't keep %s when covered"
 msgstr "%s を隠れたら保持しない"
 
-#: apps/openhouse-overlay/ui.cpp:865
+#: apps/openhouse-overlay/ui.cpp:954
 msgid "Off: it's lost when covered"
 msgstr "オフにすると、隠れたときにロストします"
 
-#: apps/openhouse-overlay/ui.cpp:868
+#: apps/openhouse-overlay/ui.cpp:957
 msgid "Light"
 msgstr "受光"
 
-#: apps/openhouse-overlay/ui.cpp:869
-#: apps/openhouse-overlay/ui.cpp:1218
-#: apps/openhouse-overlay/ui.cpp:1234
+#: apps/openhouse-overlay/ui.cpp:958
+#: apps/openhouse-overlay/ui.cpp:1307
+#: apps/openhouse-overlay/ui.cpp:1323
 msgid "None"
 msgstr "なし"
 
-#: apps/openhouse-overlay/ui.cpp:873
+#: apps/openhouse-overlay/ui.cpp:962
 #, c-format
 msgid "%.1f sensors, %d sweeps"
 msgstr "センサー %.1f、スイープ %d"
 
-#: apps/openhouse-overlay/ui.cpp:876
+#: apps/openhouse-overlay/ui.cpp:965
 #, c-format
 msgid "%s (unused)"
 msgstr "%s（未使用）"
 
-#: apps/openhouse-overlay/ui.cpp:913
+#: apps/openhouse-overlay/ui.cpp:1002
 msgid "Channel change cancelled: station or live session changed"
 msgstr "チャンネル変更がキャンセルされました：ベースステーションまたはライブセッションが変更されました"
 
-#: apps/openhouse-overlay/ui.cpp:927
-#: apps/openhouse-overlay/ui.cpp:934
+#: apps/openhouse-overlay/ui.cpp:1016
+#: apps/openhouse-overlay/ui.cpp:1023
 msgid "Channel write not confirmed: live session changed"
 msgstr "チャンネルの書き込みを確認できませんでした：ライブセッションが変更されました"
 
-#: apps/openhouse-overlay/ui.cpp:938
+#: apps/openhouse-overlay/ui.cpp:1027
 #, c-format
 msgid "%s is now on channel %d"
 msgstr "%s はチャンネル %d になりました"
 
-#: apps/openhouse-overlay/ui.cpp:940
+#: apps/openhouse-overlay/ui.cpp:1029
 msgid "New channel not confirmed by the trackers"
 msgstr "トラッカーで新しいチャンネルを確認できませんでした"
 
-#: apps/openhouse-overlay/ui.cpp:952
+#: apps/openhouse-overlay/ui.cpp:1041
 msgid "Channel management"
 msgstr "チャンネル管理"
 
-#: apps/openhouse-overlay/ui.cpp:954
+#: apps/openhouse-overlay/ui.cpp:1043
 msgid "Install the Lighthouse BLE library to change channels"
 msgstr "チャンネルを変更するには Lighthouse BLE ライブラリをインストールしてください"
 
-#: apps/openhouse-overlay/ui.cpp:958
+#: apps/openhouse-overlay/ui.cpp:1047
 #, c-format
 msgid "Changing %s to channel %d..."
 msgstr "%s をチャンネル %d に変更中…"
 
-#: apps/openhouse-overlay/ui.cpp:964
+#: apps/openhouse-overlay/ui.cpp:1053
 msgid "Change channel"
 msgstr "チャンネルを変更"
 
-#: apps/openhouse-overlay/ui.cpp:971
+#: apps/openhouse-overlay/ui.cpp:1060
 msgid "Automatically resolve channel conflicts"
 msgstr "チャンネルの競合を自動で解決"
 
-#: apps/openhouse-overlay/ui.cpp:992
+#: apps/openhouse-overlay/ui.cpp:1081
 msgid "turned on"
 msgstr "電源オン"
 
-#: apps/openhouse-overlay/ui.cpp:993
+#: apps/openhouse-overlay/ui.cpp:1082
 msgid "turned off"
 msgstr "電源オフ"
 
-#: apps/openhouse-overlay/ui.cpp:994
+#: apps/openhouse-overlay/ui.cpp:1083
 msgid "put in standby"
 msgstr "スタンバイ"
 
-#: apps/openhouse-overlay/ui.cpp:995
+#: apps/openhouse-overlay/ui.cpp:1084
 #, c-format
 msgid "channel %s"
 msgstr "チャンネル %s"
 
-#: apps/openhouse-overlay/ui.cpp:1039
+#: apps/openhouse-overlay/ui.cpp:1128
 msgid "turning on..."
 msgstr "オンにしています…"
 
-#: apps/openhouse-overlay/ui.cpp:1039
+#: apps/openhouse-overlay/ui.cpp:1128
 msgid "turning off..."
 msgstr "オフにしています…"
 
-#: apps/openhouse-overlay/ui.cpp:1039
+#: apps/openhouse-overlay/ui.cpp:1128
 msgid "going to standby..."
 msgstr "スタンバイへ移行中…"
 
-#: apps/openhouse-overlay/ui.cpp:1043
-#: apps/openhouse-overlay/ui.cpp:1047
+#: apps/openhouse-overlay/ui.cpp:1132
+#: apps/openhouse-overlay/ui.cpp:1136
 msgid "failed"
 msgstr "失敗"
 
-#: apps/openhouse-overlay/ui.cpp:1044
+#: apps/openhouse-overlay/ui.cpp:1133
 msgid "on"
 msgstr "オン"
 
-#: apps/openhouse-overlay/ui.cpp:1045
-#: apps/openhouse-overlay/ui.cpp:1046
+#: apps/openhouse-overlay/ui.cpp:1134
+#: apps/openhouse-overlay/ui.cpp:1135
 msgid "looking for it..."
 msgstr "スキャン中…"
 
-#: apps/openhouse-overlay/ui.cpp:1046
+#: apps/openhouse-overlay/ui.cpp:1135
 msgid "not found"
 msgstr "未検出"
 
-#: apps/openhouse-overlay/ui.cpp:1048
+#: apps/openhouse-overlay/ui.cpp:1137
 msgid "sent, not confirmed"
 msgstr "送信済み・未確認"
 
-#: apps/openhouse-overlay/ui.cpp:1049
+#: apps/openhouse-overlay/ui.cpp:1138
 msgid "off sent"
 msgstr "オフ送信済み"
 
-#: apps/openhouse-overlay/ui.cpp:1050
+#: apps/openhouse-overlay/ui.cpp:1139
 msgid "standby sent"
 msgstr "スタンバイ送信済み"
 
-#: apps/openhouse-overlay/ui.cpp:1051
+#: apps/openhouse-overlay/ui.cpp:1140
 msgid "no light seen"
 msgstr "受光未確認"
 
-#: apps/openhouse-overlay/ui.cpp:1066
+#: apps/openhouse-overlay/ui.cpp:1155
 msgid "No Bluetooth adapter found"
 msgstr "Bluetooth アダプターが見つかりません"
 
-#: apps/openhouse-overlay/ui.cpp:1069
+#: apps/openhouse-overlay/ui.cpp:1158
 msgid "Power and channels over Bluetooth"
 msgstr "Bluetooth による電源・チャンネル管理"
 
-#: apps/openhouse-overlay/ui.cpp:1070
+#: apps/openhouse-overlay/ui.cpp:1159
 msgid "Scanning..."
 msgstr "スキャン中…"
 
-#: apps/openhouse-overlay/ui.cpp:1077
+#: apps/openhouse-overlay/ui.cpp:1166
 #, c-format
 msgid "%d found, %d in this room"
 msgstr "%d 台検出、この部屋に %d 台"
 
-#: apps/openhouse-overlay/ui.cpp:1080
+#: apps/openhouse-overlay/ui.cpp:1169
 msgid "Turn on and off with openhouse"
 msgstr "openhouse と連動して電源オン/オフ"
 
-#: apps/openhouse-overlay/ui.cpp:1081
+#: apps/openhouse-overlay/ui.cpp:1170
 msgid "Base station power with openhouse"
 msgstr "openhouse 連動のベースステーション電源"
 
-#: apps/openhouse-overlay/ui.cpp:1084
+#: apps/openhouse-overlay/ui.cpp:1173
 msgid "2.0 stations:"
 msgstr "ベースステーション2.0："
 
-#: apps/openhouse-overlay/ui.cpp:1089
+#: apps/openhouse-overlay/ui.cpp:1178
 msgid "2.0 stations to standby"
 msgstr "ベースステーション2.0 をスタンバイ"
 
-#: apps/openhouse-overlay/ui.cpp:1090
+#: apps/openhouse-overlay/ui.cpp:1179
 msgid "2.0 stations off"
 msgstr "ベースステーション2.0 をオフ"
 
-#: apps/openhouse-overlay/ui.cpp:1098
+#: apps/openhouse-overlay/ui.cpp:1187
 msgid "All on"
 msgstr "すべてオン"
 
-#: apps/openhouse-overlay/ui.cpp:1098
+#: apps/openhouse-overlay/ui.cpp:1187
 msgid "Base stations on"
 msgstr "ベースステーションをオン"
 
-#: apps/openhouse-overlay/ui.cpp:1100
+#: apps/openhouse-overlay/ui.cpp:1189
 msgid "All off"
 msgstr "すべてオフ"
 
-#: apps/openhouse-overlay/ui.cpp:1100
+#: apps/openhouse-overlay/ui.cpp:1189
 msgid "Base stations off"
 msgstr "ベースステーションをオフ"
 
-#: apps/openhouse-overlay/ui.cpp:1102
+#: apps/openhouse-overlay/ui.cpp:1191
 msgid "Scan again"
 msgstr "再スキャン"
 
-#: apps/openhouse-overlay/ui.cpp:1111
+#: apps/openhouse-overlay/ui.cpp:1200
 msgid "Base stations: no Bluetooth adapter"
 msgstr "ベースステーション：Bluetooth アダプターなし"
 
-#: apps/openhouse-overlay/ui.cpp:1116
+#: apps/openhouse-overlay/ui.cpp:1205
 #, c-format
 msgid "Base stations: %s %s"
 msgstr "ベースステーション：%s %s"
 
-#: apps/openhouse-overlay/ui.cpp:1126
+#: apps/openhouse-overlay/ui.cpp:1215
 msgid "Power"
 msgstr "電源"
 
-#: apps/openhouse-overlay/ui.cpp:1133
+#: apps/openhouse-overlay/ui.cpp:1222
 msgid "Not found over Bluetooth"
 msgstr "Bluetooth で見つかりません"
 
-#: apps/openhouse-overlay/ui.cpp:1133
+#: apps/openhouse-overlay/ui.cpp:1222
 msgid "Looking for it over Bluetooth..."
 msgstr "Bluetooth でスキャン中…"
 
-#: apps/openhouse-overlay/ui.cpp:1134
+#: apps/openhouse-overlay/ui.cpp:1223
 #, c-format
 msgid "Bluetooth: %s"
 msgstr "Bluetooth：%s"
 
-#: apps/openhouse-overlay/ui.cpp:1137
+#: apps/openhouse-overlay/ui.cpp:1226
 #, c-format
 msgid "Sending: %s..."
 msgstr "送信中：%s…"
 
-#: apps/openhouse-overlay/ui.cpp:1139
+#: apps/openhouse-overlay/ui.cpp:1228
 #, c-format
 msgid "Last: %s"
 msgstr "前回：%s"
 
-#: apps/openhouse-overlay/ui.cpp:1143
-#: apps/openhouse-overlay/ui.cpp:1144
+#: apps/openhouse-overlay/ui.cpp:1232
+#: apps/openhouse-overlay/ui.cpp:1233
 msgid "Turn on automatically"
 msgstr "自動起動"
 
-#: apps/openhouse-overlay/ui.cpp:1150
+#: apps/openhouse-overlay/ui.cpp:1239
 msgctxt "button"
 msgid "On"
 msgstr "オン"
 
-#: apps/openhouse-overlay/ui.cpp:1153
+#: apps/openhouse-overlay/ui.cpp:1242
 msgctxt "button"
 msgid "Off"
 msgstr "オフ"
 
-#: apps/openhouse-overlay/ui.cpp:1160
+#: apps/openhouse-overlay/ui.cpp:1249
 #, c-format
 msgid "Channel %d %s"
 msgstr "チャンネル %d %s"
 
-#: apps/openhouse-overlay/ui.cpp:1200
+#: apps/openhouse-overlay/ui.cpp:1289
 msgid "No base station selected"
 msgstr "ベースステーションが選択されていません"
 
-#: apps/openhouse-overlay/ui.cpp:1204
+#: apps/openhouse-overlay/ui.cpp:1293
 #, c-format
 msgid "%s, Lighthouse %s"
 msgstr "%s、Lighthouse %s"
 
-#: apps/openhouse-overlay/ui.cpp:1209
+#: apps/openhouse-overlay/ui.cpp:1298
 msgid "Placement"
 msgstr "配置"
 
-#: apps/openhouse-overlay/ui.cpp:1212
+#: apps/openhouse-overlay/ui.cpp:1301
 msgid "Seen"
 msgstr "検出"
 
-#: apps/openhouse-overlay/ui.cpp:1212
+#: apps/openhouse-overlay/ui.cpp:1301
 msgid "No"
 msgstr "いいえ"
 
-#: apps/openhouse-overlay/ui.cpp:1213
+#: apps/openhouse-overlay/ui.cpp:1302
 msgid "Uncertainty"
 msgstr "推定誤差"
 
-#: apps/openhouse-overlay/ui.cpp:1213
+#: apps/openhouse-overlay/ui.cpp:1302
 #, c-format
 msgid "%.1f mm"
 msgstr "%.1f mm"
 
-#: apps/openhouse-overlay/ui.cpp:1214
+#: apps/openhouse-overlay/ui.cpp:1303
 msgid "Keyframes"
 msgstr "キーフレーム"
 
-#: apps/openhouse-overlay/ui.cpp:1216
+#: apps/openhouse-overlay/ui.cpp:1305
 msgid "Mode"
 msgstr "モード"
 
-#: apps/openhouse-overlay/ui.cpp:1232
+#: apps/openhouse-overlay/ui.cpp:1321
 #, c-format
 msgid "%s %s: %.1f sensors, %d sweeps"
 msgstr "%s %s：センサー %.1f、スイープ %d"
 
-#: apps/openhouse-overlay/ui.cpp:1269
+#: apps/openhouse-overlay/ui.cpp:1358
 msgid "Pro Micro"
 msgstr "Pro Micro"
 
-#: apps/openhouse-overlay/ui.cpp:1270
+#: apps/openhouse-overlay/ui.cpp:1359
 msgid "Holyiot"
 msgstr "Holyiot"
 
-#: apps/openhouse-overlay/ui.cpp:1271
+#: apps/openhouse-overlay/ui.cpp:1360
 msgid "PCA10059"
 msgstr "PCA10059"
 
-#: apps/openhouse-overlay/ui.cpp:1321
+#: apps/openhouse-overlay/ui.cpp:1410
 #, c-format
 msgid "Repeater %d"
 msgstr "リピーター %d"
 
-#: apps/openhouse-overlay/ui.cpp:1350
+#: apps/openhouse-overlay/ui.cpp:1439
 #, c-format
 msgid "for %s"
 msgstr "%s 用"
 
-#: apps/openhouse-overlay/ui.cpp:1354
+#: apps/openhouse-overlay/ui.cpp:1443
 msgid "Looking for a dongle"
 msgstr "ドングルを検索中"
 
-#: apps/openhouse-overlay/ui.cpp:1355
+#: apps/openhouse-overlay/ui.cpp:1444
 msgid "Not answering"
 msgstr "応答なし"
 
-#: apps/openhouse-overlay/ui.cpp:1356
+#: apps/openhouse-overlay/ui.cpp:1445
 msgid "Weak signal, move it closer"
 msgstr "信号が弱いため、近づけてください"
 
-#: apps/openhouse-overlay/ui.cpp:1357
+#: apps/openhouse-overlay/ui.cpp:1446
 msgid "Not helping here"
 msgstr "ここでは効果がありません"
 
-#: apps/openhouse-overlay/ui.cpp:1362
+#: apps/openhouse-overlay/ui.cpp:1451
 msgid "Plugged in here"
 msgstr "ここに接続済み"
 
-#: apps/openhouse-overlay/ui.cpp:1363
+#: apps/openhouse-overlay/ui.cpp:1452
 #, c-format
 msgid ", for %s"
 msgstr "（%s 用）"
 
-#: apps/openhouse-overlay/ui.cpp:1364
+#: apps/openhouse-overlay/ui.cpp:1453
 #, c-format
 msgid "Hears the dongle at %d dBm"
 msgstr "ドングルを %d dBm で受信"
 
-#: apps/openhouse-overlay/ui.cpp:1365
+#: apps/openhouse-overlay/ui.cpp:1454
 #, c-format
 msgid "Heard by the dongle at %d dBm"
 msgstr "ドングルが %d dBm で受信"
 
-#: apps/openhouse-overlay/ui.cpp:1368
+#: apps/openhouse-overlay/ui.cpp:1457
 #, c-format
 msgid "\n%.0f answers/s back"
 msgstr "\n応答 %.0f 回/秒"
 
-#: apps/openhouse-overlay/ui.cpp:1370
+#: apps/openhouse-overlay/ui.cpp:1459
 #, c-format
 msgid ", answers %.0f%% of what it's asked"
 msgstr "（要求の %.0f%% に応答）"
 
-#: apps/openhouse-overlay/ui.cpp:1372
+#: apps/openhouse-overlay/ui.cpp:1461
 msgid "\nStandby: the devices lose nothing, so it isn't needed"
 msgstr "\n待機中：デバイス側に損失がないため不要です"
 
-#: apps/openhouse-overlay/ui.cpp:1391
+#: apps/openhouse-overlay/ui.cpp:1480
 #, c-format
 msgid "%s and %s have low signal, bring them closer"
 msgstr "%s と %s の信号が弱いです。近づけてください"
 
-#: apps/openhouse-overlay/ui.cpp:1406
+#: apps/openhouse-overlay/ui.cpp:1495
 msgid "Base stations waking up..."
 msgstr "ベースステーションを起動中…"
 
-#: apps/openhouse-overlay/ui.cpp:1418
+#: apps/openhouse-overlay/ui.cpp:1507
 #, c-format
 msgid "Doorman Dongle %s lost its USB connection. Move it to another USB port."
 msgstr "Doorman ドングル %s の USB 接続が切れました。別の USB ポートに接続してください。"
 
-#: apps/openhouse-overlay/ui.cpp:1419
+#: apps/openhouse-overlay/ui.cpp:1508
 #, c-format
 msgid "Doorman Dongle %s lost its USB connection. Move it to another USB port, or turn on Compatibility Mode in Doorman Dongle Manager."
 msgstr "Doorman ドングル %s の USB 接続が切れました。別の USB ポートに接続するか、Doorman Dongle Manager で互換モードを有効にしてください。"
 
-#: apps/openhouse-overlay/ui.cpp:1445
+#: apps/openhouse-overlay/ui.cpp:1534
 #, c-format
 msgid "Doorman Dongle %s has interference. Move it away from Wi-Fi routers and other wireless devices"
 msgstr "Doorman ドングル %s で電波干渉が発生しています。Wi-Fi ルーターやほかの無線デバイスから離してください"
 
-#: apps/openhouse-overlay/ui.cpp:1455
+#: apps/openhouse-overlay/ui.cpp:1544
 msgid "No dongles"
 msgstr "ドングルがありません"
 
-#: apps/openhouse-overlay/ui.cpp:1462
-#: apps/openhouse-overlay/ui.cpp:1691
-#: apps/openhouse-overlay/ui.cpp:1702
+#: apps/openhouse-overlay/ui.cpp:1551
+#: apps/openhouse-overlay/ui.cpp:1780
+#: apps/openhouse-overlay/ui.cpp:1791
 msgid "Pair"
 msgstr "ペアリング"
 
-#: apps/openhouse-overlay/ui.cpp:1462
-#: apps/openhouse-overlay/ui.cpp:1692
+#: apps/openhouse-overlay/ui.cpp:1551
+#: apps/openhouse-overlay/ui.cpp:1781
 #, c-format
 msgid "Pairing on %s"
 msgstr "%s でペアリング中"
 
-#: apps/openhouse-overlay/ui.cpp:1463
-#: apps/openhouse-overlay/ui.cpp:1704
+#: apps/openhouse-overlay/ui.cpp:1552
+#: apps/openhouse-overlay/ui.cpp:1793
 msgid "Hold the device's power button until it blinks"
 msgstr "ランプが点滅するまで、デバイスの電源ボタンを長押ししてください"
 
-#: apps/openhouse-overlay/ui.cpp:1472
+#: apps/openhouse-overlay/ui.cpp:1561
 msgid "PCA10059 00000000"
 msgstr "PCA10059 00000000"
 
-#: apps/openhouse-overlay/ui.cpp:1473
+#: apps/openhouse-overlay/ui.cpp:1562
 msgid "For"
 msgstr "対象"
 
-#: apps/openhouse-overlay/ui.cpp:1473
+#: apps/openhouse-overlay/ui.cpp:1562
 msgid "for PCA10059 00000000"
 msgstr "PCA10059 00000000 用"
 
-#: apps/openhouse-overlay/ui.cpp:1525
+#: apps/openhouse-overlay/ui.cpp:1614
 #, c-format
 msgid "%s   repeater###card"
 msgstr "%s   リピーター###card"
 
-#: apps/openhouse-overlay/ui.cpp:1526
-#: apps/openhouse-overlay/ui.cpp:1636
+#: apps/openhouse-overlay/ui.cpp:1615
+#: apps/openhouse-overlay/ui.cpp:1725
 #, c-format
 msgid "%s   %d connected, %.1f kB/s###card"
 msgstr "%s   %d 台接続済み、%.1f kB/s###card"
 
-#: apps/openhouse-overlay/ui.cpp:1527
-#: apps/openhouse-overlay/ui.cpp:1637
+#: apps/openhouse-overlay/ui.cpp:1616
+#: apps/openhouse-overlay/ui.cpp:1726
 #, c-format
 msgid "%s   none connected###card"
 msgstr "%s   未接続###card"
 
-#: apps/openhouse-overlay/ui.cpp:1532
+#: apps/openhouse-overlay/ui.cpp:1621
 msgid "Working as a repeater. Pair a device to use it as a dongle"
 msgstr "リピーターとして動作中です。ドングルとして使用するには、デバイスをペアリングしてください"
 
-#: apps/openhouse-overlay/ui.cpp:1533
+#: apps/openhouse-overlay/ui.cpp:1622
 msgid "Working as a repeater. Turn on a paired device to use it as a dongle"
 msgstr "リピーターとして動作中です。ドングルとして使用するには、ペアリング済みのデバイスの電源を入れてください"
 
-#: apps/openhouse-overlay/ui.cpp:1534
+#: apps/openhouse-overlay/ui.cpp:1623
 msgid "Set up as a repeater."
 msgstr "リピーターとして設定済みです。"
 
-#: apps/openhouse-overlay/ui.cpp:1553
-#: apps/openhouse-overlay/ui.cpp:1678
+#: apps/openhouse-overlay/ui.cpp:1642
+#: apps/openhouse-overlay/ui.cpp:1767
 msgid "Connecting"
 msgstr "接続中"
 
-#: apps/openhouse-overlay/ui.cpp:1555
-#: apps/openhouse-overlay/ui.cpp:1680
+#: apps/openhouse-overlay/ui.cpp:1644
+#: apps/openhouse-overlay/ui.cpp:1769
 #, c-format
 msgid "Slot %d\n%d dBm at the dongle, %d at the device\n%.1f kB/s"
 msgstr "スロット %d\nドングル側 %d dBm、デバイス側 %d\n%.1f kB/s"
 
-#: apps/openhouse-overlay/ui.cpp:1557
+#: apps/openhouse-overlay/ui.cpp:1646
 #, c-format
 msgid "\n%.1f drops/s"
 msgstr "\nドロップ %.1f 回/秒"
 
-#: apps/openhouse-overlay/ui.cpp:1559
+#: apps/openhouse-overlay/ui.cpp:1648
 #, c-format
 msgid "\n%.0f answers/s from a repeater (%.0f%%)"
 msgstr "\nリピーターからの応答 %.0f 回/秒（%.0f%%）"
 
-#: apps/openhouse-overlay/ui.cpp:1560
+#: apps/openhouse-overlay/ui.cpp:1649
 #, c-format
 msgid "\nLoss without repeaters %.1f%%"
 msgstr "\nリピーターなしでの損失 %.1f%%"
 
-#: apps/openhouse-overlay/ui.cpp:1561
+#: apps/openhouse-overlay/ui.cpp:1650
 #, c-format
 msgid "\nRadio %08X%s"
 msgstr "\n無線 %08X%s"
 
-#: apps/openhouse-overlay/ui.cpp:1561
+#: apps/openhouse-overlay/ui.cpp:1650
 msgid ", needs an update"
 msgstr "、更新が必要です"
 
-#: apps/openhouse-overlay/ui.cpp:1577
-#: apps/openhouse-overlay/ui.cpp:1699
+#: apps/openhouse-overlay/ui.cpp:1666
+#: apps/openhouse-overlay/ui.cpp:1788
 #, c-format
 msgid "%d empty"
 msgstr "空き %d"
 
-#: apps/openhouse-overlay/ui.cpp:1583
+#: apps/openhouse-overlay/ui.cpp:1672
 #, c-format
 msgid "Firmware %04X, needs an update"
 msgstr "ファームウェア %04X、更新が必要です"
 
-#: apps/openhouse-overlay/ui.cpp:1589
+#: apps/openhouse-overlay/ui.cpp:1678
 msgid "Valve and HTC dongles"
 msgstr "Valve と HTC のドングル"
 
-#: apps/openhouse-overlay/ui.cpp:1658
+#: apps/openhouse-overlay/ui.cpp:1747
 #, c-format
 msgid "%s\n%d of %d devices on\nFirmware %04X"
 msgstr "%s\n%d / %d 台のデバイスがオン\nファームウェア %04X"
 
-#: apps/openhouse-overlay/ui.cpp:1703
+#: apps/openhouse-overlay/ui.cpp:1792
 msgid "Pairing on the Tundra Receiver"
 msgstr "Tundra レシーバーでペアリング"
 
-#: apps/openhouse-overlay/ui.cpp:1703
+#: apps/openhouse-overlay/ui.cpp:1792
 msgid "Pairing on the NekoVR Receiver"
 msgstr "NekoVR Receiver でペアリング中"
 
-#: apps/openhouse-overlay/ui.cpp:1706
+#: apps/openhouse-overlay/ui.cpp:1795
 msgid "Firmware needs an update"
 msgstr "ファームウェアの更新が必要です"
 
-#: apps/openhouse-overlay/ui.cpp:1730
+#: apps/openhouse-overlay/ui.cpp:1819
 msgid "No base stations seen"
 msgstr "ベースステーションが検出されていません"
 
-#: apps/openhouse-overlay/ui.cpp:1731
+#: apps/openhouse-overlay/ui.cpp:1820
 #, c-format
 msgid "%s: %d / %d base stations placed"
 msgstr "%s：%d / %d 台の位置確定"
 
-#: apps/openhouse-overlay/ui.cpp:1741
-#: apps/openhouse-overlay/ui.cpp:1742
+#: apps/openhouse-overlay/ui.cpp:1830
+#: apps/openhouse-overlay/ui.cpp:1831
 msgid "Level the view"
 msgstr "重力に合わせて補正"
 
-#: apps/openhouse-overlay/ui.cpp:1745
+#: apps/openhouse-overlay/ui.cpp:1834
 msgid "Turns SteamVR's room to the level openhouse measures from gravity"
 msgstr "SteamVR のルームを、openhouse が測定した重力の向きに合わせます"
 
-#: apps/openhouse-overlay/ui.cpp:1745
-#: apps/openhouse-overlay/ui.cpp:1757
+#: apps/openhouse-overlay/ui.cpp:1834
+#: apps/openhouse-overlay/ui.cpp:1846
 msgid "The room isn't ready yet"
 msgstr "ルームの準備ができていません"
 
-#: apps/openhouse-overlay/ui.cpp:1750
-#: apps/openhouse-overlay/ui.cpp:1752
-#: apps/openhouse-overlay/ui.cpp:1764
-#: apps/openhouse-overlay/ui.cpp:1764
+#: apps/openhouse-overlay/ui.cpp:1839
+#: apps/openhouse-overlay/ui.cpp:1841
+#: apps/openhouse-overlay/ui.cpp:1853
+#: apps/openhouse-overlay/ui.cpp:1853
 msgid "Calibrate floor"
 msgstr "床の高さを補正"
 
-#: apps/openhouse-overlay/ui.cpp:1756
+#: apps/openhouse-overlay/ui.cpp:1845
 msgid "Use SteamVR's Room Setup instead"
 msgstr "SteamVR のルームセットアップを使用してください"
 
-#: apps/openhouse-overlay/ui.cpp:1767
+#: apps/openhouse-overlay/ui.cpp:1856
 msgid "Put your controllers on the floor"
 msgstr "コントローラーを床に置いてください"
 
-#: apps/openhouse-overlay/ui.cpp:1801
+#: apps/openhouse-overlay/ui.cpp:1890
 #, c-format
 msgid "%.0f ms"
 msgstr "%.0f ms"
 
-#: apps/openhouse-overlay/ui.cpp:1805
+#: apps/openhouse-overlay/ui.cpp:1894
 msgid "Output"
 msgstr "トラッキング出力"
 
-#: apps/openhouse-overlay/ui.cpp:1806
+#: apps/openhouse-overlay/ui.cpp:1895
 msgid "Position smoothing"
 msgstr "位置の平滑化"
 
-#: apps/openhouse-overlay/ui.cpp:1806
-#: apps/openhouse-overlay/ui.cpp:1807
+#: apps/openhouse-overlay/ui.cpp:1895
+#: apps/openhouse-overlay/ui.cpp:1896
 msgid "Higher is steadier, lower reacts faster"
 msgstr "値を上げると安定し、下げると反応が速くなります"
 
-#: apps/openhouse-overlay/ui.cpp:1807
+#: apps/openhouse-overlay/ui.cpp:1896
 msgid "Rotation smoothing"
 msgstr "回転の平滑化"
 
-#: apps/openhouse-overlay/ui.cpp:1808
+#: apps/openhouse-overlay/ui.cpp:1897
 msgid "Acceleration prediction"
 msgstr "加速度による予測"
 
-#: apps/openhouse-overlay/ui.cpp:1808
+#: apps/openhouse-overlay/ui.cpp:1897
 msgid "Less lag on fast moves"
 msgstr "素早い動きでの遅延を減らします"
 
-#: apps/openhouse-overlay/ui.cpp:1810
+#: apps/openhouse-overlay/ui.cpp:1899
 msgid "Hide lost controllers and trackers"
 msgstr "見失ったコントローラーとトラッカーを隠す"
 
-#: apps/openhouse-overlay/ui.cpp:1810
+#: apps/openhouse-overlay/ui.cpp:1899
 msgid "Off keeps them where they were last seen"
 msgstr "オフにすると最後に見えた位置に留まります"
 
-#: apps/openhouse-overlay/ui.cpp:1812
+#: apps/openhouse-overlay/ui.cpp:1901
 msgid "Hide after"
 msgstr "隠すまでの時間"
 
-#: apps/openhouse-overlay/ui.cpp:1812
+#: apps/openhouse-overlay/ui.cpp:1901
 msgid "Short dropouts don't make them blink out"
 msgstr "短い途切れでは消えません"
 
-#: apps/openhouse-overlay/ui.cpp:1814
+#: apps/openhouse-overlay/ui.cpp:1903
 msgid "Show repeaters in SteamVR"
 msgstr "SteamVR にリピーターを表示"
 
-#: apps/openhouse-overlay/ui.cpp:1814
-#: apps/openhouse-overlay/ui.cpp:1831
+#: apps/openhouse-overlay/ui.cpp:1903
+#: apps/openhouse-overlay/ui.cpp:1920
 msgid "Restart SteamVR after changing it"
 msgstr "変更したら SteamVR を再起動してください"
 
-#: apps/openhouse-overlay/ui.cpp:1816
+#: apps/openhouse-overlay/ui.cpp:1905
 msgid "Index controllers"
 msgstr "Index コントローラー"
 
-#: apps/openhouse-overlay/ui.cpp:1817
+#: apps/openhouse-overlay/ui.cpp:1906
 msgid "Experimental Index finger tracking"
 msgstr "実験的な Index 指トラッキング"
 
-#: apps/openhouse-overlay/ui.cpp:1817
+#: apps/openhouse-overlay/ui.cpp:1906
 msgid "Smoother fingers that spread apart"
 msgstr "指がなめらかに動き、開くようになります"
 
-#: apps/openhouse-overlay/ui.cpp:1818
+#: apps/openhouse-overlay/ui.cpp:1907
 msgid "Mixed basestations (experimental)"
 msgstr "ベースステーション 1.0 / 2.0 の混在（実験的）"
 
-#: apps/openhouse-overlay/ui.cpp:1822
+#: apps/openhouse-overlay/ui.cpp:1911
 msgid "Controllers use both kinds"
 msgstr "コントローラーで両方の世代を使用"
 
-#: apps/openhouse-overlay/ui.cpp:1823
+#: apps/openhouse-overlay/ui.cpp:1912
 msgid "Trackers use both kinds"
 msgstr "トラッカーで両方の世代を使用"
 
-#: apps/openhouse-overlay/ui.cpp:1824
+#: apps/openhouse-overlay/ui.cpp:1913
 msgid "Headset times the 2.0 stations"
 msgstr "ヘッドセットでベースステーション2.0のタイミングを測定"
 
-#: apps/openhouse-overlay/ui.cpp:1824
+#: apps/openhouse-overlay/ui.cpp:1913
 msgid "Fewer blips"
 msgstr "トラッキングの一時的な乱れを減らします"
 
-#: apps/openhouse-overlay/ui.cpp:1825
+#: apps/openhouse-overlay/ui.cpp:1914
 msgid "Rotor reference"
 msgstr "ローターの回転補正"
 
-#: apps/openhouse-overlay/ui.cpp:1825
+#: apps/openhouse-overlay/ui.cpp:1914
 msgid "The headset measures the 2.0 rotor wobble for the other devices"
 msgstr "ヘッドセットがベースステーション2.0のローターの揺れを測定し、ほかのデバイスの補正に使います"
 
-#: apps/openhouse-overlay/ui.cpp:1826
+#: apps/openhouse-overlay/ui.cpp:1915
 msgid "1.0 as fallback only"
 msgstr "1.0 は補助としてのみ使用"
 
-#: apps/openhouse-overlay/ui.cpp:1826
+#: apps/openhouse-overlay/ui.cpp:1915
 msgid "Use 1.0 light only when 2.0 doesn't see a device well"
 msgstr "デバイスが 2.0 の光を十分に受信できないときだけ、1.0 を使用します"
 
-#: apps/openhouse-overlay/ui.cpp:1829
+#: apps/openhouse-overlay/ui.cpp:1918
 msgid "Room"
 msgstr "ルーム"
 
-#: apps/openhouse-overlay/ui.cpp:1831
+#: apps/openhouse-overlay/ui.cpp:1920
 msgid "Use SteamVR's rooms"
 msgstr "SteamVR のルーム設定を使用"
 
-#: apps/openhouse-overlay/ui.cpp:1833
-#: apps/openhouse-overlay/ui.cpp:1868
+#: apps/openhouse-overlay/ui.cpp:1922
+#: apps/openhouse-overlay/ui.cpp:1957
 msgid "Updates"
 msgstr "更新"
 
-#: apps/openhouse-overlay/ui.cpp:1834
+#: apps/openhouse-overlay/ui.cpp:1923
 msgid "Disable openhouse updates"
 msgstr "openhouseの更新を無効にする"
 
-#: apps/openhouse-overlay/ui.cpp:1865
+#: apps/openhouse-overlay/ui.cpp:1954
 #, c-format
 msgid "Version: v%s"
 msgstr "バージョン：v%s"
 
-#: apps/openhouse-overlay/ui.cpp:1867
+#: apps/openhouse-overlay/ui.cpp:1956
 #, c-format
 msgid "Driver: %s"
 msgstr "ドライバー：%s"
 
-#: apps/openhouse-overlay/ui.cpp:1869
+#: apps/openhouse-overlay/ui.cpp:1958
 msgid "Disabled (OPENHOUSE_NO_UPDATE_CHECK)"
 msgstr "無効（OPENHOUSE_NO_UPDATE_CHECK）"
 
-#: apps/openhouse-overlay/ui.cpp:1870
+#: apps/openhouse-overlay/ui.cpp:1959
 msgid "Off in Settings"
 msgstr "設定でオフ"
 
-#: apps/openhouse-overlay/ui.cpp:1871
+#: apps/openhouse-overlay/ui.cpp:1960
 msgid "Checking..."
 msgstr "確認中…"
 
-#: apps/openhouse-overlay/ui.cpp:1872
+#: apps/openhouse-overlay/ui.cpp:1961
 msgid "Couldn't check"
 msgstr "更新を確認できませんでした"
 
-#: apps/openhouse-overlay/ui.cpp:1873
+#: apps/openhouse-overlay/ui.cpp:1962
 #, c-format
 msgid "Update available: %s"
 msgstr "更新あり：%s"
 
-#: apps/openhouse-overlay/ui.cpp:1874
+#: apps/openhouse-overlay/ui.cpp:1963
 #, c-format
 msgid "Can't compare this build with %s"
 msgstr "このビルドと %s の新旧を判定できません"
 
-#: apps/openhouse-overlay/ui.cpp:1878
+#: apps/openhouse-overlay/ui.cpp:1967
 msgid "Check"
 msgstr "更新を確認"
 
-#: apps/openhouse-overlay/ui.cpp:1886
+#: apps/openhouse-overlay/ui.cpp:1975
 msgid "Open GitHub Releases"
 msgstr "GitHub のリリースページを開く"
 
-#: apps/openhouse-overlay/ui.cpp:1889
+#: apps/openhouse-overlay/ui.cpp:1978
 msgid "Quit"
 msgstr "終了"
 
-#: apps/openhouse-overlay/ui.cpp:1901
+#: apps/openhouse-overlay/ui.cpp:1990
 msgid "Chest"
 msgstr "胸"
 
-#: apps/openhouse-overlay/ui.cpp:1901
+#: apps/openhouse-overlay/ui.cpp:1991
 msgid "Waist"
 msgstr "腰"
 
-#: apps/openhouse-overlay/ui.cpp:1902
+#: apps/openhouse-overlay/ui.cpp:1992
 msgid "Left elbow"
 msgstr "左ひじ"
 
-#: apps/openhouse-overlay/ui.cpp:1902
+#: apps/openhouse-overlay/ui.cpp:1993
 msgid "Right elbow"
 msgstr "右ひじ"
 
-#: apps/openhouse-overlay/ui.cpp:1903
+#: apps/openhouse-overlay/ui.cpp:1994
 msgid "Left hand"
 msgstr "左手"
 
-#: apps/openhouse-overlay/ui.cpp:1903
+#: apps/openhouse-overlay/ui.cpp:1995
 msgid "Right hand"
 msgstr "右手"
 
-#: apps/openhouse-overlay/ui.cpp:1904
+#: apps/openhouse-overlay/ui.cpp:1996
 msgid "Left knee"
 msgstr "左ひざ"
 
-#: apps/openhouse-overlay/ui.cpp:1904
+#: apps/openhouse-overlay/ui.cpp:1997
 msgid "Right knee"
 msgstr "右ひざ"
 
-#: apps/openhouse-overlay/ui.cpp:1905
+#: apps/openhouse-overlay/ui.cpp:1998
 msgid "Left foot"
 msgstr "左足"
 
-#: apps/openhouse-overlay/ui.cpp:1905
+#: apps/openhouse-overlay/ui.cpp:1999
 msgid "Right foot"
 msgstr "右足"
 
-#: apps/openhouse-overlay/ui.cpp:1928
-#: apps/openhouse-overlay/ui.cpp:2005
+#: apps/openhouse-overlay/ui.cpp:2011
+#: apps/openhouse-overlay/ui.cpp:2109
 msgid "No role"
 msgstr "役割なし"
 
-#: apps/openhouse-overlay/ui.cpp:1936
+#: apps/openhouse-overlay/ui.cpp:2019
 msgid "just now"
 msgstr "たった今"
 
-#: apps/openhouse-overlay/ui.cpp:1937
+#: apps/openhouse-overlay/ui.cpp:2020
 #, c-format
 msgid "%.0f min ago"
 msgstr "%.0f 分前"
 
-#: apps/openhouse-overlay/ui.cpp:1938
+#: apps/openhouse-overlay/ui.cpp:2021
 #, c-format
 msgid "%.0f h ago"
 msgstr "%.0f 時間前"
 
-#: apps/openhouse-overlay/ui.cpp:1971
+#: apps/openhouse-overlay/ui.cpp:2073
 msgid "Tracker estimation on"
 msgstr "トラッカー推定オン"
 
-#: apps/openhouse-overlay/ui.cpp:1971
+#: apps/openhouse-overlay/ui.cpp:2073
 msgid "Tracker estimation off"
 msgstr "トラッカー推定オフ"
 
-#: apps/openhouse-overlay/ui.cpp:2001
+#: apps/openhouse-overlay/ui.cpp:2104
 #, c-format
 msgid "Role of %s"
 msgstr "%s の役割"
 
-#: apps/openhouse-overlay/ui.cpp:2004
-#: apps/openhouse-overlay/ui.cpp:2032
+#: apps/openhouse-overlay/ui.cpp:2106
+#: apps/openhouse-overlay/ui.cpp:2108
 msgid "Automatic"
 msgstr "自動"
 
-#: apps/openhouse-overlay/ui.cpp:2031
+#: apps/openhouse-overlay/ui.cpp:2141
 msgid "Manual"
 msgstr "手動"
 
-#: apps/openhouse-overlay/ui.cpp:2031
+#: apps/openhouse-overlay/ui.cpp:2141
 msgid "Detected"
 msgstr "検出済み"
 
-#: apps/openhouse-overlay/ui.cpp:2040
+#: apps/openhouse-overlay/ui.cpp:2147
 #, c-format
 msgid "Not used, %s has this role"
 msgstr "未使用、この役割は %s"
 
-#: apps/openhouse-overlay/ui.cpp:2047
+#: apps/openhouse-overlay/ui.cpp:2154
 msgid "Covered, estimated"
 msgstr "遮蔽中、推定位置"
 
-#: apps/openhouse-overlay/ui.cpp:2136
+#: apps/openhouse-overlay/ui.cpp:2233
 msgid "Covered trackers are kept"
 msgstr "隠れたトラッカーを保持"
 
-#: apps/openhouse-overlay/ui.cpp:2136
+#: apps/openhouse-overlay/ui.cpp:2233
 msgid "Turned off"
 msgstr "オフ"
 
-#: apps/openhouse-overlay/ui.cpp:2137
+#: apps/openhouse-overlay/ui.cpp:2234
 msgid "No trackers connected"
 msgstr "トラッカーが接続されていません"
 
-#: apps/openhouse-overlay/ui.cpp:2138
+#: apps/openhouse-overlay/ui.cpp:2235
 msgid "No roles yet, trackers only stay in place"
 msgstr "役割がまだないので、その場に留まるだけです"
 
-#: apps/openhouse-overlay/ui.cpp:2140
+#: apps/openhouse-overlay/ui.cpp:2237
 msgid "Waist assignment is pending"
 msgstr "腰の割り当て待ち"
 
-#: apps/openhouse-overlay/ui.cpp:2141
+#: apps/openhouse-overlay/ui.cpp:2238
 #, c-format
 msgid "%d of %d trackers have a role"
 msgstr "%d / %d 個のトラッカーに役割あり"
 
-#: apps/openhouse-overlay/ui.cpp:2142
+#: apps/openhouse-overlay/ui.cpp:2239
 msgid "Headset found"
 msgstr "ヘッドセットあり"
 
-#: apps/openhouse-overlay/ui.cpp:2143
+#: apps/openhouse-overlay/ui.cpp:2240
 msgid "Using your streamed headset"
 msgstr "ストリーミングのヘッドセットを使用"
 
-#: apps/openhouse-overlay/ui.cpp:2162
+#: apps/openhouse-overlay/ui.cpp:2242
 msgid "Waiting for a headset pose"
 msgstr "ヘッドセットの位置と向きを待っています"
 
-#: apps/openhouse-overlay/ui.cpp:2146
+#: apps/openhouse-overlay/ui.cpp:2244
 msgid "Knees need a waist tracker to move"
 msgstr "膝を動かすには腰のトラッカーが必要です"
 
-#: apps/openhouse-overlay/ui.cpp:2148
+#: apps/openhouse-overlay/ui.cpp:2246
 msgid "Feet need a knee or waist tracker to move"
 msgstr "足を動かすには膝か腰のトラッカーが必要です"
 
-#: apps/openhouse-overlay/ui.cpp:2150
+#: apps/openhouse-overlay/ui.cpp:2248
 msgid "Two trackers share a role"
 msgstr "2つのトラッカーが同じ役割です"
 
-#: apps/openhouse-overlay/ui.cpp:2153
+#: apps/openhouse-overlay/ui.cpp:2251
 #, c-format
 msgid "Calibrated in VRChat %s"
 msgstr "VRChat で調整済み（%s）"
 
-#: apps/openhouse-overlay/ui.cpp:2155
-#: apps/openhouse-overlay/ui.cpp:2495
+#: apps/openhouse-overlay/ui.cpp:2253
+#: apps/openhouse-overlay/ui.cpp:2604
 msgid "Legs measured"
 msgstr "脚の測定済み"
 
-#: apps/openhouse-overlay/ui.cpp:2156
+#: apps/openhouse-overlay/ui.cpp:2254
 msgid "Stand up straight once to measure your legs"
 msgstr "脚を測るには一度まっすぐ立ってください"
 
-#: apps/openhouse-overlay/ui.cpp:2159
-#: apps/openhouse-overlay/ui.cpp:2328
-#: apps/openhouse-overlay/ui.cpp:2468
+#: apps/openhouse-overlay/ui.cpp:2257
+#: apps/openhouse-overlay/ui.cpp:2442
+#: apps/openhouse-overlay/ui.cpp:2577
 #, c-format
 msgid "Height %.0f cm from VRChat"
 msgstr "VRChat の身長 %.0f cm"
 
-#: apps/openhouse-overlay/ui.cpp:2160
+#: apps/openhouse-overlay/ui.cpp:2258
 #, c-format
 msgid "Height %.0f cm"
 msgstr "身長 %.0f cm"
 
-#: apps/openhouse-overlay/ui.cpp:2169
+#: apps/openhouse-overlay/ui.cpp:2267
 msgid "Almost ready"
 msgstr "もう少し"
 
-#: apps/openhouse-overlay/ui.cpp:2169
+#: apps/openhouse-overlay/ui.cpp:2267
 msgid "Not ready yet"
 msgstr "まだ準備できていません"
 
-#: apps/openhouse-overlay/ui.cpp:2204
+#: apps/openhouse-overlay/ui.cpp:2316
 msgid "Enable to get started"
 msgstr "有効にして始めましょう"
 
-#: apps/openhouse-overlay/ui.cpp:2213
+#: apps/openhouse-overlay/ui.cpp:2317
 msgid "Waiting for driver data"
 msgstr "ドライバーからのデータを待っています"
 
-#: apps/openhouse-overlay/ui.cpp:2221
-#: apps/openhouse-overlay/ui.cpp:2382
+#: apps/openhouse-overlay/ui.cpp:2334
+#: apps/openhouse-overlay/ui.cpp:2496
 msgid "Enable"
 msgstr "有効にする"
 
-#: apps/openhouse-overlay/ui.cpp:2236
+#: apps/openhouse-overlay/ui.cpp:2349
 msgid "Disable"
 msgstr "無効にする"
 
-#: apps/openhouse-overlay/ui.cpp:2244
+#: apps/openhouse-overlay/ui.cpp:2357
 msgid "Keeps trackers that lose tracking, like under a blanket, and moves them with your body."
 msgstr "毛布の下などでトラッキングが切れたトラッカーを保持して、体と一緒に動かします。"
 
-#: apps/openhouse-overlay/ui.cpp:2258
+#: apps/openhouse-overlay/ui.cpp:2371
 msgid "TRACKERS"
 msgstr "トラッカー"
 
-#: apps/openhouse-overlay/ui.cpp:2261
+#: apps/openhouse-overlay/ui.cpp:2374
 msgid "Turn your trackers on to see them here"
 msgstr "トラッカーの電源を入れるとここに出ます"
 
-#: apps/openhouse-overlay/ui.cpp:2264
+#: apps/openhouse-overlay/ui.cpp:2377
 msgid "Move a tracker to find it, it lights up here."
 msgstr "トラッカーを動かすとここで光ります。"
 
-#: apps/openhouse-overlay/ui.cpp:2279
-#: apps/openhouse-overlay/ui.cpp:2287
+#: apps/openhouse-overlay/ui.cpp:2392
+#: apps/openhouse-overlay/ui.cpp:2400
 msgid "BODY"
 msgstr "体"
 
-#: apps/openhouse-overlay/ui.cpp:2304
+#: apps/openhouse-overlay/ui.cpp:2417
 msgid "OPTIONS"
 msgstr "設定"
 
-#: apps/openhouse-overlay/ui.cpp:2321
+#: apps/openhouse-overlay/ui.cpp:2434
 msgid "Move covered body"
 msgstr "隠れた体を動かす"
 
-#: apps/openhouse-overlay/ui.cpp:2321
+#: apps/openhouse-overlay/ui.cpp:2434
 msgid "A covered chest, waist, knee or foot moves with the joint above it"
 msgstr "隠れた胸、腰、膝、足は上の関節と一緒に動きます"
 
-#: apps/openhouse-overlay/ui.cpp:2322
-#: apps/openhouse-overlay/ui.cpp:2464
-#: apps/openhouse-overlay/ui.cpp:2465
+#: apps/openhouse-overlay/ui.cpp:2435
+#: apps/openhouse-overlay/ui.cpp:2575
 msgid "Roles from VRChat"
 msgstr "VRChat の役割を使用"
 
-#: apps/openhouse-overlay/ui.cpp:2322
+#: apps/openhouse-overlay/ui.cpp:2436
 msgid "Roles, height and legs come from your FBT calibration in VRChat"
 msgstr "VRChat の FBT 調整から役割、身長、脚の長さを取得します"
 
-#: apps/openhouse-overlay/ui.cpp:2323
+#: apps/openhouse-overlay/ui.cpp:2437
 msgid "Move covered arms"
 msgstr "隠れた腕を動かす"
 
-#: apps/openhouse-overlay/ui.cpp:2323
+#: apps/openhouse-overlay/ui.cpp:2437
 msgid "A covered elbow, hand or controller moves with the joint above it"
 msgstr "隠れた肘、手、コントローラーは上の関節と一緒に動きます"
 
-#: apps/openhouse-overlay/ui.cpp:2324
+#: apps/openhouse-overlay/ui.cpp:2438
 msgid "Keep covered controllers"
 msgstr "隠れたコントローラーを保持"
 
-#: apps/openhouse-overlay/ui.cpp:2324
+#: apps/openhouse-overlay/ui.cpp:2438
 msgid "Controllers are kept the same way"
 msgstr "コントローラーも同じように保持します"
 
-#: apps/openhouse-overlay/ui.cpp:2330
+#: apps/openhouse-overlay/ui.cpp:2444
 msgid "Sizes your shoulders and arms. It's measured when you stand up straight in VR"
 msgstr "肩と腕の大きさに使います。VRでまっすぐ立つと測ります"
 
-#: apps/openhouse-overlay/ui.cpp:2331
-#: apps/openhouse-overlay/ui.cpp:2475
+#: apps/openhouse-overlay/ui.cpp:2445
+#: apps/openhouse-overlay/ui.cpp:2584
 #, c-format
 msgid "%.0f cm"
 msgstr "%.0f cm"
 
-#: apps/openhouse-overlay/ui.cpp:2335
+#: apps/openhouse-overlay/ui.cpp:2449
 msgid "Run the setup again"
 msgstr "もう一度設定する"
 
-#: apps/openhouse-overlay/ui.cpp:2340
+#: apps/openhouse-overlay/ui.cpp:2454
 msgid "Measure my legs"
 msgstr "脚を測定"
 
-#: apps/openhouse-overlay/ui.cpp:2340
-#: apps/openhouse-overlay/ui.cpp:2398
-#: apps/openhouse-overlay/ui.cpp:2401
-#: apps/openhouse-overlay/ui.cpp:2528
+#: apps/openhouse-overlay/ui.cpp:2454
+#: apps/openhouse-overlay/ui.cpp:2512
+#: apps/openhouse-overlay/ui.cpp:2515
+#: apps/openhouse-overlay/ui.cpp:2637
 msgid "Stand up straight and still"
 msgstr "まっすぐ立って静止してください"
 
-#: apps/openhouse-overlay/ui.cpp:2341
+#: apps/openhouse-overlay/ui.cpp:2455
 msgid "Stand up straight and still for a moment"
 msgstr "まっすぐ立って少し静止してください"
 
-#: apps/openhouse-overlay/ui.cpp:2359
+#: apps/openhouse-overlay/ui.cpp:2473
 msgid "When a tracker loses tracking, like when you're under a blanket or lying on it, openhouse keeps it where it was and keeps turning it with its IMU instead of losing it."
 msgstr "毛布の下や上に寝ている時などにトラッカーのトラッキングが切れると、openhouse は見失う代わりにその場に保持して、IMUで回転させ続けます。"
 
-#: apps/openhouse-overlay/ui.cpp:2362
+#: apps/openhouse-overlay/ui.cpp:2476
 msgid "If you set your tracker roles, covered trackers also move with your body. A covered foot follows your knee, a knee follows your waist and so on."
 msgstr "トラッカーの役割を設定すると、隠れたトラッカーも体と一緒に動きます。隠れた足は膝に、膝は腰についていきます。"
 
-#: apps/openhouse-overlay/ui.cpp:2365
+#: apps/openhouse-overlay/ui.cpp:2479
 msgid "What to expect"
 msgstr "知っておくこと"
 
-#: apps/openhouse-overlay/ui.cpp:2366
+#: apps/openhouse-overlay/ui.cpp:2480
 msgid "It's an estimate, so the longer a tracker is covered, the more it drifts"
 msgstr "推定なので、長く隠れているほどずれていきます"
 
-#: apps/openhouse-overlay/ui.cpp:2367
+#: apps/openhouse-overlay/ui.cpp:2481
 msgid "Trackers are kept until they see the base stations again"
 msgstr "ベースステーションが再び見えるまでトラッカーを維持します"
 
-#: apps/openhouse-overlay/ui.cpp:2402
+#: apps/openhouse-overlay/ui.cpp:2482
 msgid "Your chest and arms need a headset. Streamed headsets use SteamVR or, on Linux with Monado or WiVRn, the openhouse-headpose helper"
 msgstr "胸と腕にはヘッドセットが必要です。ストリーミングには SteamVR、または Linux の Monado や WiVRn では openhouse-headpose を使います"
 
-#: apps/openhouse-overlay/ui.cpp:2369
+#: apps/openhouse-overlay/ui.cpp:2483
 msgid "Once light is back, the tracker slides back to where it really is"
 msgstr "光が戻ると、トラッカーは本当の位置へ戻ります"
 
-#: apps/openhouse-overlay/ui.cpp:2400
+#: apps/openhouse-overlay/ui.cpp:2514
 msgid "Some roles are uncertain. Try again or pick them below."
 msgstr "不明な役割があります。再試行するか下で選んでください。"
 
-#: apps/openhouse-overlay/ui.cpp:2401
+#: apps/openhouse-overlay/ui.cpp:2515
 msgid "Detect again"
 msgstr "再検出"
 
-#: apps/openhouse-overlay/ui.cpp:2437
+#: apps/openhouse-overlay/ui.cpp:2549
 #, c-format
 msgid "Step %d of %d"
 msgstr "ステップ %d / %d"
 
-#: apps/openhouse-overlay/ui.cpp:2456
+#: apps/openhouse-overlay/ui.cpp:2568
 msgid "Pick your tracker roles"
 msgstr "トラッカーの役割を選ぶ"
 
-#: apps/openhouse-overlay/ui.cpp:2456
+#: apps/openhouse-overlay/ui.cpp:2568
 msgid "Stand still facing forward with your headset on. You can change any role."
 msgstr "ヘッドセットを着けて正面を向き、静止してください。役割は変更できます。"
 
-#: apps/openhouse-overlay/ui.cpp:2460
+#: apps/openhouse-overlay/ui.cpp:2572
 msgid "No trackers connected. Turn them on and they show up here."
 msgstr "トラッカーが接続されていません。電源を入れるとここに出ます。"
 
-#: apps/openhouse-overlay/ui.cpp:2466
+#: apps/openhouse-overlay/ui.cpp:2575
 msgid "Settings > Tracking & IK > IK Debug Logging"
 msgstr "Settings > Tracking & IK > IK Debug Logging"
 
-#: apps/openhouse-overlay/ui.cpp:2470
+#: apps/openhouse-overlay/ui.cpp:2579
 msgid "How tall are you?"
 msgstr "身長は？"
 
-#: apps/openhouse-overlay/ui.cpp:2470
+#: apps/openhouse-overlay/ui.cpp:2579
 msgid "This sizes your body. It doesn't have to be exact."
 msgstr "体の大きさを設定します。おおよそで構いません。"
 
-#: apps/openhouse-overlay/ui.cpp:2483
+#: apps/openhouse-overlay/ui.cpp:2592
 #, c-format
 msgid "Use the measured %.0f cm"
 msgstr "測った %.0f cm を使う"
 
-#: apps/openhouse-overlay/ui.cpp:2487
+#: apps/openhouse-overlay/ui.cpp:2596
 msgid "Measure your legs"
 msgstr "脚の長さを測定"
 
-#: apps/openhouse-overlay/ui.cpp:2487
+#: apps/openhouse-overlay/ui.cpp:2596
 msgid "Stand up straight and still, then press Measure."
 msgstr "まっすぐ立って静止し、測定を押してください。"
 
-#: apps/openhouse-overlay/ui.cpp:2488
-#: apps/openhouse-overlay/ui.cpp:2490
+#: apps/openhouse-overlay/ui.cpp:2597
+#: apps/openhouse-overlay/ui.cpp:2599
 msgid "Measure"
 msgstr "測定"
 
-#: apps/openhouse-overlay/ui.cpp:2498
+#: apps/openhouse-overlay/ui.cpp:2607
 msgid "Measured before, you can measure again"
 msgstr "測定済みです。再測定できます"
 
-#: apps/openhouse-overlay/ui.cpp:2501
+#: apps/openhouse-overlay/ui.cpp:2610
 msgid "Not measured yet"
 msgstr "未測定"
 
-#: apps/openhouse-overlay/ui.cpp:2504
+#: apps/openhouse-overlay/ui.cpp:2613
 msgid "You're all set"
 msgstr "準備完了"
 
-#: apps/openhouse-overlay/ui.cpp:2504
+#: apps/openhouse-overlay/ui.cpp:2613
 msgid "You can change all of this on the Tracker estimation page later."
 msgstr "あとでトラッカー推定のページで全部変えられます。"
 
-#: apps/openhouse-overlay/ui.cpp:2518
+#: apps/openhouse-overlay/ui.cpp:2627
 msgid "Back"
 msgstr "戻る"
 
@@ -1664,6 +1700,9 @@ msgstr "ドラッグ：回転 / 右ドラッグ：移動 / ホイール：拡大
 #: apps/openhouse-overlay/views.cpp:416
 msgid "Floor estimated: calibrate the floor for accurate coverage"
 msgstr "床は推定値です: 正確なカバー範囲には床をキャリブレーションしてください"
+
+#~ msgid "All base stations will be learned again."
+#~ msgstr "すべてのベースステーションの位置を学習し直します。"
 
 #~ msgid "No headset, the chest, waist and arms won't move"
 #~ msgstr "ヘッドセットがないので胸、腰、腕は動きません"

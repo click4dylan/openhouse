@@ -14,6 +14,7 @@
 
 #include <Eigen/Geometry>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -72,6 +73,8 @@ class RoomMap {
   // the test executable, one Now() never reads.
   static void SetClockForTest(double (*clock)());
   static constexpr int kMinLocateKeyframes = 12;  // keyframes before the solver first places a base
+  // How long a file another program holds is waited for, at the start and the end: there's no later for them.
+  static constexpr std::chrono::seconds kFileWait{3};
   // Persistence (own format). Missing file = empty map, not an error.
   bool Load(const std::string& path, std::string* error = nullptr);
   // `deleted`, when given, says the file was there: gone by the time it would be replaced, it stays gone (deleting it

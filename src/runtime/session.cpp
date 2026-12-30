@@ -905,7 +905,16 @@ void SessionImpl::Stop() {
       unsaved = pendingSave_ || saveFailed_;   // taken, never written
       deleted = roomFileDeleted_;              // found deleted, not yet acted on
     }
-    if (!deleted && (room_.Dirty() || unsaved)) SaveRoomNow(&err, true);
+    // No later save makes up for this one: a file another program holds is waited for.
+    const auto until = std::chrono::steady_clock::now() + RoomMap::kFileWait;
+    if (!deleted && (room_.Dirty() || unsaved))
+      while (!SaveRoomNow(&err, true) && !err.empty()) {
+        if (std::chrono::steady_clock::now() >= until) {
+          Emit(SessionEventType::Log, "", err, LogLevel::Error);
+          break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      }
   }
   {
     std::lock_guard lock(saverMutex_);
