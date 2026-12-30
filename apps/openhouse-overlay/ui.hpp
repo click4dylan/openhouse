@@ -143,6 +143,7 @@ class Ui {
   viewer::LogView logs_;
   viewer::Detail detail_ = viewer::Detail::Basic;
   UpdateCheck update_;
+  double nextUpdateCheck_ = 0;   // ImGui::GetTime()
   Page page_ = Page::Overview;
   std::string selectedDevice_, selectedBase_, renameSerial_;
   std::array<char, 256> trackerName_{};

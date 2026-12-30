@@ -489,6 +489,13 @@ void Ui::ReportPopup() {
 
 // A new release: a small card at the top of the sidebar, out of the pages' way.
 void Ui::UpdateCard() {
+  // The desktop window left open looks again every hour, but never while VR runs: only at the start then. With
+  // "ignoreUpdates" on, Start does nothing.
+  if (inVR_ || client_.Connected()) nextUpdateCheck_ = ImGui::GetTime() + 3600;
+  else if (!update_.Busy() && ImGui::GetTime() >= nextUpdateCheck_) {
+    if (nextUpdateCheck_ > 0) update_.Start();
+    nextUpdateCheck_ = ImGui::GetTime() + 3600;
+  }
   if (update_.Done() && update_.Newer()) OfferUpdate(update_.Latest());
   const NoticeState n = Notice();
   if (n.kind != NoticeKind::Newer || (n.handled && n.error.empty())) return;
