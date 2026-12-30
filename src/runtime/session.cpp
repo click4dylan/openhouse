@@ -3113,6 +3113,7 @@ void SessionImpl::SetDeviceEnabled(const std::string& serial, bool enabled) {
       d.tracker->SetSmoothing(smoothPosition_, smoothRotation_);
       d.tracker->SetReportAcceleration(reportAcceleration_);
       d.tracker->SetHoldStill(d.info.role != DeviceRole::Hmd);  // a still head must not freeze the view
+      d.tracker->SetImpactStops(d.info.role == DeviceRole::Tracker);
       ApplyHold(d);
       if (disableImuDevices_.count(serial)) {
         d.tracker->SetImuDisabled(true);
@@ -3163,6 +3164,7 @@ bool SessionImpl::ResetRoomLocked(const std::string& why, bool everyRoom) {
     d.tracker->SetSmoothing(smoothPosition_, smoothRotation_);
     d.tracker->SetReportAcceleration(reportAcceleration_);
     d.tracker->SetHoldStill(d.info.role != DeviceRole::Hmd);  // a still head must not freeze the view
+    d.tracker->SetImpactStops(d.info.role == DeviceRole::Tracker);
     ApplyHold(d);
     if (disableImuDevices_.count(id)) {
       d.tracker->SetImuDisabled(true);
