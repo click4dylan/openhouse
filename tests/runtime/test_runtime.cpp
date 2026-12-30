@@ -6042,6 +6042,7 @@ TEST(RoomMapFile, ACrashWhileReplacingKeepsTheMap) {
   }
   std::filesystem::remove(path);
 }
+
 // A user folder with letters outside the system's code page, as MSVC takes a plain string for a path.
 TEST(RoomMap, IsSavedInAFolderWithAnyName) {
   const auto dir = std::filesystem::temp_directory_path() /
