@@ -417,6 +417,9 @@ start, slot length and slot count, so all send their POLLs at the same moments a
   (`DML_SYNC_F_FOLLOW` 1, `DML_SYNC_F_LEAD` 2), [31] [32] the shared slot / 8 us and slot count (leader), [33] how
   late its last beacon started after its due time, us, [34] the repeater room it needs / 8 us, [35] the shared
   repeater room / 8 us (leader).
+- [36-39] (`DML_JOIN_LEN_C` 40): `dml_join_check`, FNV-1a over the rest except [19] [20] [33], for the other dongles only. One
+  that doesn't fit is dropped. JOINs with a wrong address got past the CRC-16 (upstream issue 358). Without it (an
+  older dongle) the address has to be one `link_init` can make, and counts from its second JOIN.
 - A dongle on its own with devices listens 22 ms on the join channel every 5 s (every 500 ms for 20 s after it heard one
   that would lead it, and after its first device came on). For 6 s after that it doesn't lead yet: on its own its JOINs
   come every ~25 ms, so the others' listens hear it and start looking for it. The lowest net base leads: a fixed

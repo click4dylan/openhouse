@@ -98,6 +98,16 @@ enum { DML_POLL = 0x01, DML_RESP = 0x02, DML_JOIN = 0x03, DML_JREQ = 0x04 };
    its last beacon's start after its due time, us, [34] the repeater room it needs / 8 us, [35] the shared repeater
    room / 8 us (the leader's). */
 #define DML_JOIN_LEN_S     36
+/* [36..39] dml_join_check over the rest, for the other dongles (upstream issue 358): JOINs with a wrong address got
+   past the radio's CRC-16 far more often than one in 65536. Older dongles and the radios leave it unread. */
+#define DML_JOIN_LEN_C     40
+/* FNV-1a. Not [19] [20] [33]: they're filled in as the beacon goes out, too late to work this out again. */
+static inline uint32_t dml_join_check(const uint8_t *p)
+{
+  uint32_t h = 2166136261u;
+  for (int i = 0; i < DML_JOIN_LEN_S; i++) if (i != 19 && i != 20 && i != 33) h = (h ^ p[i]) * 16777619u;
+  return h;
+}
 /* Up to 8 in step from dongle 0x0040: a beacon turn every cycle (rank r on cycle r). The flags moved so a dongle
    from before (0x01 follow, 0x02 lead: turns on even cycles, at most 4) never follows or leads one of these: they
    only see each other as dongles on their own. */
