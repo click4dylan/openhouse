@@ -31,7 +31,7 @@ Details for each device: its state, battery, position and speed, and which base 
 
 Trackers can also be **named** here (for example _Waist_, _Left foot_): **Rename tracker** asks for a name, which openhouse keeps by the tracker's hardware serial so it follows that tracker across reconnects and restarts, and **Clear name** goes back to the default label. In the SteamVR dashboard the name is typed on SteamVR's own keyboard; in the desktop window it's an ordinary text box. SteamVR itself keeps identifying the tracker by its serial.
 
-**Keep when covered** turns the covered hold off for one device (it's greyed out while its group's **Keep covered** setting is off); a device being held shows _Held (covered), N s_ with the seconds it has left. See [Configuration](configuration.md#settingsjson).
+**Keep when covered** controls the hold for one device. The option is greyed out while its group's **Keep covered** setting is off. A held device shows _Estimated (covered)_ until tracking returns or the device disconnects. See [Configuration](configuration.md#settingsjson).
 
 The body roles are set on the [Tracker estimation](#tracker-estimation) page.
 
@@ -40,7 +40,9 @@ The body roles are set on the [Tracker estimation](#tracker-estimation) page.
 ### Tracker estimation
 Keeps trackers that lose tracking, like when you're under a blanket or lying on them, and moves them with your body. Click **Enable** to turn it on. It tells you what it does first, then walks you through setting your tracker roles and your height.
 
-- **Trackers**: your connected trackers. Move one and it lights up in the list, so you know which one it is. Pick its role (chest, waist, an elbow, hand, knee or foot) next to it. Roles are saved by the tracker's serial in `tracker_roles.json`, so they follow the tracker when you swap them and they work on SteamVR, Monado and WiVRn. A role another connected tracker has is greyed out
+- **Trackers** shows each connected tracker's role and [assignment source](configuration.md#tracker-roles). Move a tracker to highlight its row. Pick a role to override any source, **No role** to exclude it, or **Automatic** to remove the override.
+- **Setup** works without VRChat. Check your height, wear your headset and stand still facing forward with your feet apart. Openhouse looks for about a second of stable tracking within five seconds. Keep trackers visible to the base stations. Use **Detect again** for uncertain matches or after swapping trackers. Manual choices survive a retry.
+- **Measure my legs** resolves missing roles before measuring. Stand straight with your waist and both foot trackers visible. **Roles from VRChat** optionally uses confirmed FBT calibration with IK Debug Logging enabled.
 - **Body**: which joints have a tracker and what's still missing. A tracker lights up on the body when it moves and turns yellow while it's covered
 - **Move covered body**: a covered chest, waist, knee or foot moves with the joint above it
 - **Move covered arms**: a covered elbow, wrist tracker or controller moves with the joint above it
@@ -101,6 +103,8 @@ The overlay's and the driver's versions, and the update check.
 - **Record session**: records a session for a bug report. See [Reporting a bug](../README.md#reporting-a-bug)
 - **Reset room**: forgets the learned room and starts learning it again (you need to do Room Setup again if you've done it)
 - **Copy vrserver logs** (on Overview): copies SteamVR's `vrserver.txt` to your clipboard, so you can paste it into a bug report or a message
+
+When you save the last five minutes or stop recording, the report's `info.txt` captures **Tracker assignments** at that moment. It lists each connected, enabled tracker by serial number, including covered trackers, and shows the role, source and detection status. **Unassigned** means no role was found, **No role** means you excluded it, and **Conflict** names the tracker that won a duplicate role. The standalone viewer uses the latest driver data for the same section and flags missing or stale data.
 
 ## Updates and broken installs
 When a new version is out, a popup shows up once when the overlay starts, and an "available" note with **Update** and **Ignore** stays at the top left. Update opens the changelog and installs the new version (SteamVR is closed while it installs).
