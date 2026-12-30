@@ -452,7 +452,10 @@ start, slot length and slot count, so all send their POLLs at the same moments a
   main's NEEDs and beacon, so it's in step with all of them.
 - cmd 0x44: [1][1 off / 0 on] switches it (RAM only, for tests); else reads [mode 0 alone/1 leading/2 following]
   [rank][cycle of 8][slot/8][count][error us s16][corrections u32][leader lost u32][leader base u32][beacon lag][heard]
-  [windows listened u32][leader heard in them u32][cycle restarts u32][repeater room / 8 us].
+  [windows listened u32][leader heard in them u32][cycle restarts u32][repeater room / 8 us]
+  [cycles polled short u32][bytes off the answers][addresses put right u16][beacons refused u16]. The last two are faults
+  behind upstream issue 358: another dongle's address that changed in this one's memory (three copies are kept, two win),
+  and a beacon that passed the CRC-16 but not `dml_join_check`.
   `dongle.py sync [SECS] | on|off`.
 - Measured (Kuroshin + Pro Micro, 2 devices each, split homes, 4 A/B rounds): off 5.1% / 3.9% loss, on 1.6% / 1.4%;
   follower error mean 11 us, max 33 us.

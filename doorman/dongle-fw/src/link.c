@@ -1410,11 +1410,28 @@ static int sy_real(uint32_t nb)
   sy_new[k] = nb; sy_new_ms[k] = ms_ticks;
   return 0;
 }
+/* The other dongles' addresses and the leader's (last), twice more. One that changed where it's stored makes a dongle
+   that isn't there without any JOIN: the real one is taken in again beside it, and its channels were shared for it
+   (as upstream issue 358 went on after the second JOIN was asked for). What two of the three say goes. */
+static GRP_M uint32_t sy_copy[2][SYNC_PEERS + 1];
+static GRP_M uint16_t sy_mended, sy_refused;   /* addresses put right; JOINs whose own check didn't fit (cmd 0x44) */
+static uint32_t *sy_addr(int i) { return i < SYNC_PEERS ? &sy_peer[i].base : &sy_root; }
+static void sy_store(void) { for (int i = 0; i <= SYNC_PEERS; i++) sy_copy[0][i] = sy_copy[1][i] = *sy_addr(i); }
+static void sy_mend(void)
+{
+  for (int i = 0; i <= SYNC_PEERS; i++) {
+    uint32_t *a = sy_addr(i), *b = &sy_copy[0][i], *c = &sy_copy[1][i];
+    if (*a == *b && *a == *c) continue;
+    *a = *b = *c = (*a & *b) | (*a & *c) | (*b & *c);
+    if (sy_mended < UINT16_MAX) sy_mended++;
+  }
+}
 static void sy_heard(const uint8_t *p, int n, uint32_t ta)
 {
   uint32_t nb; memcpy(&nb, p + 1, 4);
+  sy_mend();
   const int checked = n >= DML_JOIN_LEN_C;
-  if (checked) { uint32_t c; memcpy(&c, p + DML_JOIN_LEN_S, 4); if (c != dml_join_check(p)) return; }
+  if (checked) { uint32_t c; memcpy(&c, p + DML_JOIN_LEN_S, 4); if (c != dml_join_check(p)) { if (sy_refused < UINT16_MAX) sy_refused++; return; } }
   if (nb != net_base && n >= 15 && p[14] < DML_SLOTS) other_assign(p + 6);
   if (nb == net_base || n < DML_JOIN_LEN_S) return;       /* (an older dongle: not in step) */
   /* A sibling turn takes only the followers below it. With the leader's JOINs missed it takes the leader's
@@ -1444,6 +1461,7 @@ static void sy_heard(const uint8_t *p, int n, uint32_t ta)
     sy_anchor_new = 1;
     sy_mode = SY_FOLLOW;
   }
+  sy_store();
 }
 /* Listens on the join channel until `until` for other dongles' JOINs. */
 static void sy_listen(uint32_t until, int service, int stop_on_root)
@@ -1586,8 +1604,9 @@ static void sy_decide(int n, int sat)
   const int announced = sy_mode == SY_LEAD && sy_cnt == 0 && sy_slot8;
   uint32_t lowest = net_base;
   int live = 0;
+  sy_mend();
   for (int i = 0; i < SYNC_PEERS; i++) {
-    if (!sy_peer[i].base || ms_ticks - sy_peer[i].ms > SYNC_PEER_MS) { sy_peer[i].base = 0; continue; }
+    if (!sy_peer[i].base || ms_ticks - sy_peer[i].ms > SYNC_PEER_MS) { sy_peer[i].base = sy_copy[0][i] = sy_copy[1][i] = 0; continue; }
     live++;
     if (sy_peer[i].base < lowest) lowest = sy_peer[i].base;
   }
@@ -3521,6 +3540,7 @@ int link_cmd(const uint8_t *in, uint8_t *d, uint8_t *st)    /* 0x20..0x3F, 0x43,
     put32(d + 21, sy_win); put32(d + 25, sy_win_ok); put32(d + 29, sy_behind); d[33] = sy_r8;
     put32(d + 34, sy_trims);                                /* cycles that polled only sy_n of its devices */
     d[38] = resp_trim;
+    memcpy(d + 39, &sy_mended, 2); memcpy(d + 41, &sy_refused, 2);
     return 1;
   }
   /* repeater mode: [0 disable / 1 enable / 0xFF read] -> [enabled]. Disabled: never a repeater, on its own or

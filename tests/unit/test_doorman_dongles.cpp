@@ -2231,6 +2231,40 @@ TEST_F(Doorman, The30sSyncLineReportsWindowDeltasOnlyWhenFollowing) {
                                 ", shared slot 824 us x 5, repeater reserve 160 us"), 1u);
 }
 
+// Which of the two makes a dongle that isn't there (issue 358): each is told when its count goes up, not every second.
+TEST_F(Doorman, FaultsInOtherDonglesAddressesAreToldOnce) {
+  Plug("A", L"TESTA");
+  Step();
+  Queue("A0", Info(0x0061));
+  Step();
+  const double t0 = t + 1;
+  const auto status = [&](double at, uint16_t mended, uint16_t refused) {
+    t = t0 + at;
+    Access::Pump(*transport, t);
+    const uint8_t seq = LastSeq("A0", 0x44);
+    ASSERT_NE(seq, 0);
+    std::vector<uint8_t> r(64, 0);
+    r[0] = 0x44; r[1] = seq;
+    std::memcpy(r.data() + 3 + 39, &mended, 2);
+    std::memcpy(r.data() + 3 + 41, &refused, 2);
+    t += 0.01;
+    Queue("A0", std::move(r));
+    Access::Pump(*transport, t);
+  };
+  status(0, 0, 0);
+  EXPECT_EQ(sink.CountContaining("since it started"), 0u);
+  status(1.1, 1, 0);
+  status(2.2, 1, 0);
+  EXPECT_EQ(sink.CountContaining("changed in its memory and was put right (1 since it started)"), 1u);
+  status(3.3, 1, 2);
+  status(4.4, 1, 2);
+  EXPECT_EQ(sink.CountContaining("passed the radio's check (2 since it started)"), 1u);
+  EXPECT_EQ(sink.CountContaining("since it started"), 2u);
+  status(5.5, 0, 0);   // restarted
+  status(6.6, 1, 0);
+  EXPECT_EQ(sink.CountContaining("changed in its memory and was put right (1 since it started)"), 2u);
+}
+
 // ---- device radio updates over the air ----
 namespace {
 // A VIVE Tracker 1.0 style radio image (app at 0x400): small, so a test sends it in a few dozen blocks.

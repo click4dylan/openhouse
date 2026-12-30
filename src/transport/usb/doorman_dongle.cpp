@@ -871,7 +871,7 @@ void DoormanDongle::OnReport(double t, double readComplete, const uint8_t* r, in
     }
   } else if (r[0] == kCmdSync && syncSeq_ >= 0 && r[1] == (syncSeq_ & 0xff)) {
     syncSeq_ = -1;
-    if (r[2] == 0 && n >= 3 + 34) OnSyncStatus(t, d);
+    if (r[2] == 0 && n >= 3 + 34) OnSyncStatus(t, d, n - 3);
   } else if (r[0] == kCmdStats && r[2] == 0 && n >= 63 && statsSeq_ >= 0 && r[1] == (statsSeq_ & 0xff)) {
     Slot& s = slots_[statsSeq_ >> 8];
     statsSeq_ = -1;
@@ -1248,7 +1248,7 @@ void DoormanDongle::SyncTiming::Observe(uint8_t value) {
 // cmd 0x44 (doorman/dongle-fw/src/link.c): [mode 0 alone / 1 leading / 2 following][rank][cycle]
 // [slot/8 us][count][error s16][corrections u32][leader lost u32][leader base u32][beacon lag][heard]
 // [listen windows u32][windows with an accepted leader beacon u32][cycle restarts u32][repeater reserve/8 us]
-void DoormanDongle::OnSyncStatus(double now, const uint8_t* d) {
+void DoormanDongle::OnSyncStatus(double now, const uint8_t* d, int n) {
   const int mode = d[0];
   int16_t err;
   std::memcpy(&err, d + 5, 2);
@@ -1311,6 +1311,18 @@ void DoormanDongle::OnSyncStatus(double now, const uint8_t* d) {
     syncReserve_ = {reserve, reserve, reserve};
     nextSyncLog_ = now + 30;
   }
+  // [39] u16: other dongles' addresses that changed in its memory and were put right; [41] u16: their beacons that
+  // passed the radio's CRC but not their own check. Neither should happen (issue 358): which one does tells why.
+  uint16_t mended = 0, refused = 0;
+  if (n >= 43) {   // (an older dongle's reply: zeros or shorter)
+    std::memcpy(&mended, d + 39, 2);
+    std::memcpy(&refused, d + 41, 2);
+  }
+  if (mended > syncMended_)
+    log_(LogLevel::Warn, who + ": another dongle's address changed in its memory and was put right (" + std::to_string(mended) + " since it started)");
+  if (refused > syncRefused_)
+    log_(LogLevel::Warn, who + ": refused a damaged beacon of another dongle that passed the radio's check (" + std::to_string(refused) + " since it started)");
+  syncMended_ = mended; syncRefused_ = refused;
   haveSync_ = true; syncMode_ = mode; syncCounts_ = counts; syncRoot_ = root;
 }
 
