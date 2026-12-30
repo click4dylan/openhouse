@@ -265,7 +265,7 @@ bool RoomMap::Save(const std::string& path, std::string* error, bool* deleted) c
 
 bool RoomMap::Write(const std::string& path, const std::string& text, std::string* error, bool* deleted) {
   try {
-    const std::filesystem::path target(path);
+    const std::filesystem::path target = platform::FsPath(path);
     if (target.has_parent_path()) std::filesystem::create_directories(target.parent_path());
     const std::string temp = path + ".tmp";
     {
@@ -276,8 +276,8 @@ bool RoomMap::Write(const std::string& path, const std::string& text, std::strin
     }
     // The file can be deleted while it's written: with `deleted`, only one still there is replaced.
     if (!deleted) {
-      platform::ReplaceFile(temp, target);
-    } else if (!platform::ReplaceExistingFile(platform::FsPath(temp), platform::FsPath(path))) {
+      platform::ReplaceFile(platform::FsPath(temp), target);
+    } else if (!platform::ReplaceExistingFile(platform::FsPath(temp), target)) {
       std::error_code ec;
       std::filesystem::remove(platform::FsPath(temp), ec);
       *deleted = true;

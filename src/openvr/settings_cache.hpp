@@ -1,6 +1,5 @@
 // The settings files as the driver thread reads them. That thread also hands SteamVR its poses, and it read
-// settings.json twice a second: with the disk busy, every device stood still until the read was done (upstream issue
-// 337). A thread of its own reads them here, and the driver thread takes the last contents.
+// settings.json twice a second: with the disk busy, every device stood still until the read was done. A thread of its own reads them here, and the driver thread takes the last contents.
 #pragma once
 #include <nlohmann/json.hpp>
 
@@ -32,19 +31,25 @@ class SettingsCache {
   SettingsCache& operator=(const SettingsCache&) = delete;
 
   // The first call for a file reads it here and now; from then on it's kept up to date.
-  nlohmann::json Get(const std::string& path) {
+  // loaded distinguishes an unreadable first file from a valid empty (or absent) one.
+  nlohmann::json Get(const std::string& path, bool* loaded = nullptr) {
     {
       std::lock_guard lock(mutex_);
       if (const auto it = files_.find(path); it != files_.end()) {
         Watch();   // it can be here from a Put alone, with no thread yet
-        return *it->second.contents;
+        if (loaded) *loaded = bool(it->second.contents);
+        return it->second.contents ? *it->second.contents : nlohmann::json::object();
       }
     }
-    auto contents = std::make_shared<const nlohmann::json>(read_(path).value_or(nlohmann::json::object()));
+    std::shared_ptr<const nlohmann::json> contents;
+    try {
+      if (auto j = read_(path)) contents = std::make_shared<const nlohmann::json>(std::move(*j));
+    } catch (...) {}   // retry in the background
     std::lock_guard lock(mutex_);
     const auto it = files_.emplace(path, File{contents, 0}).first;
     Watch();
-    return *it->second.contents;
+    if (loaded) *loaded = bool(it->second.contents);
+    return it->second.contents ? *it->second.contents : nlohmann::json::object();
   }
 
   // The driver wrote the file itself: seen at once, also over a read that began before.

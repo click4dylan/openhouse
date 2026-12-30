@@ -98,6 +98,13 @@ Doorman is a wireless protocol that replaces the watchman protocol with improved
 > [!IMPORTANT]
 > **To use Doorman, you need to flash BOTH your dongle AND every tracker and controller you want to use with it.** A Doorman dongle can't talk to devices that still run Valve/HTC's firmware, and devices with Doorman firmware can't talk to Watchman dongles. Flashing only the dongle will not work! See [Doorman dongles](#doorman-dongles) and [Doorman radio firmware for trackers and controllers](#doorman-radio-firmware-for-trackers-and-controllers)
 
+> [!WARNING]
+> **Check your region's radio regulations!** Doorman changes the way your device performs in the 2.4 GHz band. Your devices are certified with their original firmware, so that certification may not cover them after flashing Doorman
+>
+> In some countries, using a device like this can be against the law, even at home. Japan is one where this is a concern, and South Korea, Taiwan and China may have similar rules.
+>
+> Generally, this doesn't impose a problem for regular users. But do check your local radio regulatory laws about this if this is a concern you have!
+
 To read more about doorman, head to [docs/doorman.md](docs/doorman.md)!
 
 > [!NOTE]
@@ -134,7 +141,7 @@ To read more about doorman, head to [docs/doorman.md](docs/doorman.md)!
 | Room learning | Each device solves the room by itself, which can cause situations where a device is at a completely different place than it actually is | Every device contributes to the same room and they all use the same base station poses. Once a base station is well learned, it's locked, so the room doesn't drift over time |
 | Tracking loss | After a tracking loss, the device only comes back after bootstrapping a base station again (on 1.0 base stations it has to be the master first), which can take many seconds in the worst cases | As soon as the device sees any base station in the learned room, tracking resumes without waiting for a bootstrap |
 | Non ideal tracking conditions | Reflections or poor sensor coverage can throw the device's pose off completely | Reflections are handled and bad light hits are rejected, which reduces jumps and keeps the device tracking in cases where SteamVR loses it entirely. Devices that only see a few sensors (sitting, lying down, a hand partly covered) no longer get thrown between base stations |
-| Covered trackers | A tracker that can't see the base stations, like one under a blanket or behind a desk, freezes in place and then disappears until it sees them again | Optional: a covered tracker stays for a set time (2 minutes by default, up to 5) and keeps turning with you instead of disappearing at once, and can move along with the rest of your body, so your legs keep up with you while you lie under a blanket or sit at a desk (see [Configuration](docs/configuration.md)) |
+| Covered trackers | A tracker that can't see the base stations, like one under a blanket or behind a desk, freezes in place and then disappears until it sees them again | Optional: a connected tracker keeps turning with you until it sees the base stations again and can move along with the rest of your body, so your legs keep up with you while you lie under a blanket or sit at a desk (see [Configuration](docs/configuration.md)) |
 | Fast motion | Swinging a device too fast can ruin the runtime IMU calibration or reach the limits of the IMU, causing the device to lose tracking | The filter holds back the slow parts of itself during violent motion, which reduces tracking loss immensely in games like Beat Saber |
 | Jitter and stutters | Tracking corrections cause jitter and sudden movements | Output is predicted and smoothed, late wireless light is used instead of dropped, and still devices are held still |
 | Lighthouse 1.0 base stations | Up to 2 | Up to 4 with the lhbs firmware (included) |

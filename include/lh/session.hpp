@@ -440,6 +440,8 @@ class Session {
   // Live USB: starts recording every raw report to this .lhraw (replayable with
   // `lhtool session`), or stops with an empty path. False when there is nothing to record.
   virtual bool SetCapture(const std::string& path) = 0;
+  // Waits until what SetCapture stopped is written: never on a thread poses wait for.
+  virtual void FinishCapture() {}
   // Live USB with recentCapture: the last minutes as a .lhraw at path.
   virtual bool SaveRecentCapture(const std::string& path, std::string* error) {
     (void)path;

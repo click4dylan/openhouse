@@ -1,20 +1,32 @@
 #pragma once
 
 #include <filesystem>
-#include <fstream>
 #include <string_view>
 
+#include "platform/external_file.hpp"
 #include "runtime/covered_legs.hpp"
 
 namespace lh::openvr {
 
+// An empty host serial counts toward membership, but automatic claims wait for the registration batch.
+inline std::set<std::string> AssignableTrackers(const std::map<std::string, std::string>& hostSerials,
+                                                const runtime::BodyRoles& manual) {
+  std::set<std::string> out;
+  for (const auto& [radio, host] : hostSerials)
+    if (!host.empty() || manual.count(radio)) out.insert(radio);
+  return out;
+}
+
 // VRChat and Standable see the registered serial. Older profiles can still name the radio.
 inline runtime::BodyRoles RadioRoles(const runtime::BodyRoles& roles, const std::map<std::string, std::string>& hostSerials) {
   runtime::BodyRoles out;
+  if (roles.empty()) return out;
   for (const auto& [radio, host] : hostSerials) {
+    if (host.empty()) continue;
     // Never borrow another connected radio's assignment as an alias.
-    auto it = roles.find(hostSerials.count(host) ? radio : host);
-    if (it == roles.end()) it = roles.find(radio);
+    const bool alias = host != radio && !hostSerials.count(host);
+    auto it = roles.find(alias ? host : radio);
+    if (alias && it == roles.end()) it = roles.find(radio);
     if (it != roles.end()) out[radio] = it->second;
   }
   return out;
@@ -38,9 +50,9 @@ inline BodyRole SteamTrackerRole(std::string_view role) {
 // Standable 3.1.0 Beta 3. Only physical trackers have type zero and a matching device id.
 // The resolver further restricts these to serials connected to our driver.
 inline runtime::BodyRoles StandableRoles(const std::filesystem::path& path) {
-  std::ifstream in(path);
+  auto in = lh::platform::OpenExternalFile(path);
   if (!in) return {};
-  const auto file = nlohmann::json::parse(in, nullptr, false);
+  const auto file = nlohmann::json::parse(in.get(), nullptr, false);
   if (!file.is_object()) return {};
   using R = BodyRole;
   static constexpr R roles[] = {R::None, R::None, R::Chest, R::Waist, R::None, R::LeftElbow, R::None, R::LeftKnee,

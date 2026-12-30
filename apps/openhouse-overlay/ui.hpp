@@ -20,6 +20,7 @@
 #include "log_view.hpp"
 #include "telemetry_client.hpp"
 #include "views.hpp"
+#include "ui_roles.hpp"
 #include "update_check.hpp"
 
 namespace openhouse::overlay {
@@ -56,16 +57,20 @@ class Ui {
   void Devices();
   // Tracker estimation: covered trackers kept and moved with the body (holdCovered*, moveCovered*, body roles)
   void Estimation();
-  void EstimationIntro();
-  void EstimationSetup(const nlohmann::json& st);
+  bool VrchatToggle(const nlohmann::json& st, const char* label);
+  uint64_t vrchatPending_ = 0;
+  bool vrchatWanted_ = false;
+  struct TrackerList;
+  void EstimationIntro(bool connected);
+  void EstimationSetup(const nlohmann::json& st, const TrackerList& list, bool connected);
   void UpdateMotion(const viewer::State& s);
   bool EstimationOn(const nlohmann::json& st) const;
   void SetEstimation(bool on);
   bool DetectionControls(const nlohmann::json& st);
-  void RoleCombo(const viewer::Device& d, float width, const std::string& mine, bool manual, bool conflict, bool supportsDetection);
-  bool TrackerRow(const nlohmann::json& st, const viewer::Device& d, float width, bool supportsDetection);
-  void BodyFigure(const viewer::State& s, const nlohmann::json& st, ImVec2 size);
-  void Readiness(const viewer::State& s, const nlohmann::json& st);
+  void RoleCombo(const TrackerList& list, const viewer::Device& d, float width, const RoleMenu& menu);
+  bool TrackerRow(const TrackerList& list, const nlohmann::json& st, const viewer::Device& d, float width, bool supportsDetection);
+  void BodyFigure(const TrackerList& list, ImVec2 size);
+  void Readiness(const TrackerList& list, const nlohmann::json& st);
   struct Motion { std::array<double, 4> q{1, 0, 0, 0}; double t = -1, level = 0; };
   std::map<std::string, Motion> motion_;   // serial -> how much it moves now, 0 to 1
   std::string hoveredTracker_;
@@ -113,7 +118,7 @@ class Ui {
   void RoomActions();      // Record / Reset room, in the sidebar
 
   // A command to the driver; `what` is what the status bar says about it.
-  void Send(const std::string& json, const std::string& what);
+  uint64_t Send(const std::string& json, const std::string& what);
   void BaseManagementBar();
   void BasePowerSummary(const std::function<std::string(const std::string&)>& next);
   void BasePowerControls(const viewer::Base& base);

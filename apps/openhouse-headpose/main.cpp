@@ -19,6 +19,7 @@
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
 #include <nlohmann/json.hpp>
+#include "openvr/telemetry_server.hpp"
 
 #include <cerrno>
 #include <cstdarg>
@@ -82,12 +83,14 @@ void Log(const char* fmt, ...) {
   va_end(a);
 }
 
-// The driver's telemetry: what it sends is read and dropped (a client that doesn't read is closed).
+// The driver's hello identifies the parent. Each state updates the registered devices.
 struct Driver {
   int fd = -1;
+  lh::openvr::HeadposePeer peer;
+  std::string buffer;
   bool Connect() {
     const char* env = std::getenv("LH_TELEMETRY_PORT");
-    const int port = env && *env ? std::atoi(env) : 36840;
+    const int port = env && *env ? std::atoi(env) : lh::telemetry::kDefaultPort;
     if (port <= 0) return false;
     fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) return false;
@@ -105,7 +108,15 @@ struct Driver {
     char buf[65536];
     for (;;) {
       const ssize_t n = recv(fd, buf, sizeof buf, MSG_DONTWAIT);
-      if (n > 0) continue;
+      if (n > 0) {
+        buffer.append(buf, size_t(n));
+        size_t start = 0;
+        for (size_t nl; (nl = buffer.find('\n', start)) != std::string::npos; start = nl + 1)
+          if (!peer.Accept(nlohmann::json::parse(buffer.begin() + start, buffer.begin() + nl, nullptr, false), getppid())) return false;
+        buffer.erase(0, start);
+        if (buffer.size() > (8u << 20)) return false;
+        continue;
+      }
       if (n == 0) return false;
       return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
     }
@@ -315,7 +326,7 @@ int Run() {
     timespec ts{};
     clock_gettime(CLOCK_MONOTONIC, &ts);
     XrTime t = 0;
-    if (running && XR_SUCCEEDED(convertTime(inst, &ts, &t))) {
+    if (driver.peer.hello && running && XR_SUCCEEDED(convertTime(inst, &ts, &t))) {
       const auto locate = [&](XrSpace s, XrPosef* out) {
         XrSpaceLocation loc{XR_TYPE_SPACE_LOCATION};
         const XrSpaceLocationFlags need = XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT |
@@ -331,7 +342,7 @@ int Run() {
       bool first = true;
       for (const auto& [key, space] : spaces) {
         XrPosef p;
-        if (!locate(space, &p)) continue;
+        if (!driver.peer.keys.count(key) || !locate(space, &p)) continue;
         if (!first) line += ',';
         line += key;
         line += PoseJson(p);

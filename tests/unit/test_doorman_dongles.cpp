@@ -1,6 +1,9 @@
 // Several Doorman Dongles at once, against fake HID entry points: no call here can reach a real
 // device. Each fake dongle has interface 0 (commands, replies, even slots' stream) and, unless a
 // test leaves it out, interface 1 (odd slots' stream), listed in whatever order a test chooses.
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -24,6 +27,7 @@
 #include <hidapi/hidapi.h>
 
 #include "usb_transport.hpp"
+#include "lh/session.hpp"
 #include "doorman_dongle.hpp"
 #include "../../doorman/common/doorman_versions.h"
 
@@ -214,6 +218,7 @@ struct UsbTransportTestAccess {
     endpoint.info.ep = t.nextEp_++;
     endpoint.info.kind = kind;
     endpoint.info.serial = serial;
+    t.capture_.WriteEndpoint(endpoint.info);
     t.decoder_.AddEndpoint(endpoint.info);
     t.open_.push_back(std::move(endpoint));
   }
@@ -416,6 +421,18 @@ class Doorman : public testing::Test {
     for (const auto& r : transport->Receivers())
       if (r.kind == "openhouse") out[r.serial] = r.connected;
     return out;
+  }
+  void CheckRecordingEndpoints() {
+    const auto file = (configs / "current.lhraw").string();
+    transport->SetCapture(file);
+    transport->SetCapture("");
+    ASSERT_TRUE(transport->FinishCapture());
+    std::map<uint16_t, std::string> actual, expected;
+    for (const auto& e : transport->Endpoints()) expected[e.ep] = e.serial;
+    lh::usb::RawCaptureReader reader;
+    ASSERT_TRUE(reader.Open(file));
+    ASSERT_TRUE(reader.ReadAll([&](const auto& e) { actual.emplace(e.ep, e.serial); }, [](const auto&) {}));
+    EXPECT_EQ(actual, expected);
   }
   size_t EndpointsOf(const std::string& device) const {
     const auto eps = transport->Endpoints();
@@ -1059,6 +1076,30 @@ TEST_F(Doorman, HopTuningSentOnFw0034AndWarnsOnceOnOlderFw) {
   EXPECT_EQ(sink.CountContaining("firmware 0x0034+"), 1u);
 }
 
+#ifdef __linux__  // every enumeration in Session::Start uses fake hidapi here
+TEST_F(Doorman, RecoveredSettingsReachRunningTransport) {
+  Plug("A", L"TESTA");
+  lh::SessionOptions options;
+  options.settingsPath = (configs / "settings.json").string();
+  options.steamConfigDir = configs.string();
+  options.steamDatabasePath = options.preinitDirectory = "-";
+  options.roomMapPath = (configs / "room.json").string();
+  options.saveRoomMap = false;
+  { std::ofstream(options.settingsPath) << "{"; }
+  auto session = lh::Session::Create(options);
+  std::string error;
+  ASSERT_TRUE(session->Start(&error)) << error;
+  for (int i = 0; i < 300 && !Sent("A0", 0x01); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  Queue("A0", Info(0x0032));
+  for (int i = 0; i < 300 && LastHome("A0") < 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  EXPECT_EQ(LastHome("A0"), 0xFFFF);
+  { std::ofstream(options.settingsPath) << R"({"doormanChannels":{"blacklist":[2404]}})"; }
+  for (int i = 0; i < 300 && LastHome("A0") != 0xFFFE; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  EXPECT_EQ(LastHome("A0"), 0xFFFE);
+  session->Stop();
+}
+#endif
+
 TEST_F(Doorman, ChannelPolicyAppliesLiveAndSingleDonglePollsChannels) {
   Plug("A", L"TESTA");
   Step();
@@ -1102,6 +1143,7 @@ TEST_F(Doorman, UnplugOneOfTwoKeepsTheOtherAndReplugReopensIt) {
   EXPECT_FALSE(transport->SetPairing("OHDG-TESTA", 5000));
   EXPECT_EQ(EndpointsOf(Serial(kA1)), 0u);
   EXPECT_EQ(EndpointsOf(Serial(kB1)), 3u);
+  CheckRecordingEndpoints();
   // B carries on: its data is read, its device takes commands.
   Queue("B0", Imu(0, 1));
   transport->Haptic(Serial(kB1), 160, 1.0, 0.01);
@@ -1117,6 +1159,20 @@ TEST_F(Doorman, UnplugOneOfTwoKeepsTheOtherAndReplugReopensIt) {
   EXPECT_EQ(sink.Count(Serial(kA1) + ": connected on Doorman Dongle OHDG-TESTA slot 0"), 2u);
   EXPECT_EQ(Slots().at("OHDG-TESTA/0"), Serial(kA1));
   EXPECT_EQ(EndpointsOf(Serial(kA1)), 3u);
+}
+
+TEST_F(Doorman, NewCapturesForgetUnpluggedUsbEndpoints) {
+  fake::plugged.push_back({"watchman-b", L"WATCHMAN-B", 0});
+  Access::AddEndpoint(*transport, "watchman-b", Serial(kB1));
+  for (int i = 0; i < 2; ++i) {
+    fake::plugged.push_back({"watchman-a", L"WATCHMAN-A", 0});
+    Access::AddEndpoint(*transport, "watchman-a", Serial(kA1));
+    CheckRecordingEndpoints();
+    fake::Unplug("watchman-a");
+    Access::Pass(*transport);
+    EXPECT_EQ(EndpointsOf(Serial(kA1)), 0u);
+    CheckRecordingEndpoints();
+  }
 }
 
 TEST_F(Doorman, SameDeviceOnTwoDonglesIsSetUpOnce) {
@@ -1152,6 +1208,7 @@ TEST_F(Doorman, SameDeviceOnTwoDonglesIsSetUpOnce) {
   EXPECT_EQ(EndpointsOf(Serial(kA1)), 3u);
   EXPECT_EQ(sink.CountContaining("no config"), 0u);   // set up on B with the config it waited with
   EXPECT_NE(ImuConfigOf(Serial(kA1)), "");
+  CheckRecordingEndpoints();
   const auto after = transport->Endpoints();
   for (const auto& e : after)
     for (const auto& b : before) EXPECT_NE(e.ep, b.ep);   // new endpoint ids, never reused
@@ -2978,3 +3035,85 @@ TEST_F(Doorman, ADeviceDarkAfterHavingLightWithTheHoldOffRejoinsButNeverRestarts
   run(t0 + 5 + 120);
   EXPECT_EQ(Sent("A0", 0x12), 0u) << "restarted the dongle for a covered device";
 }
+
+// Let go of while a device's config is being read (openhouse-updater takes the dongle): its reader is waited for then,
+// and not again once the dongle is back.
+TEST_F(Doorman, AHoldWhileAConfigIsReadDoesNotJoinItsReaderTwice) {
+  Plug("A", L"TESTA");
+  Step();
+  Queue("A0", Live(0b10));
+  Step();
+  Queue("A1", Ident(1, 0xA003));   // no cached config: read over the radio
+  Step();
+  ASSERT_GT(sink.CountContaining("reading device config over the radio"), 0u);
+  transport->HoldDoormanDongle("OHDG-TESTA", 120);
+  Step();
+  ASSERT_EQ(fake::Open("A0"), nullptr);
+  transport->HoldDoormanDongle("OHDG-TESTA", 0);
+  for (int i = 0; i < 10 && !fake::Open("A0"); ++i) ASSERT_NO_THROW(Step());
+  ASSERT_NE(fake::Open("A0"), nullptr);
+  ASSERT_NO_THROW(Step());
+}
+
+// A pass reads at most 64 reports of an interface: the ones past that come with the next pass, none is lost.
+TEST_F(Doorman, ABacklogPastOnePassLosesNoReport) {
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  std::vector<int> expected, received;
+  for (int id = 1; id <= 130; ++id) {
+    std::vector<uint8_t> frame(27, 0);
+    frame[0] = 't';
+    frame[1] = 2;
+    frame[2] = uint8_t(id);
+    Queue("A1", Stream(1, frame));
+    expected.push_back(id);
+  }
+  for (int pass = 0; pass < 4; ++pass) Step();
+  std::lock_guard lock(sink.logMutex);
+  for (const auto& input : sink.inputs) {
+    ASSERT_FALSE(input.second.raw.empty());
+    received.push_back(input.second.raw.front());
+  }
+  EXPECT_EQ(received, expected);
+}
+
+#ifndef _WIN32
+// A device's cached config on a disk that doesn't answer (a pipe nobody writes to yet): the other devices' reports go
+// on, and it's set up once the read is done. One that took the slot meanwhile gets its own config.
+TEST_F(Doorman, ASlowConfigReadDoesntHoldUpTheOtherDevices) {
+  Plug("A", L"TESTA");
+  Plug("B", L"TESTB");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  Queue("B0", Live(0b10));
+  Step();
+  const fs::path slow = configs / "lhr-0000b001" / "config.json";
+  fs::remove(slow);
+  ASSERT_EQ(mkfifo(slow.c_str(), 0600), 0);
+  lh::usb::g_doormanInlineIo = false;
+  Queue("B1", Ident(1, kB1));
+  std::vector<uint8_t> frame(27, 0);
+  frame[0] = 't';
+  frame[1] = 2;
+  for (int i = 0; i < 5; ++i) {
+    Queue("A1", Stream(1, frame));
+    Step();
+  }
+  {
+    std::lock_guard lock(sink.logMutex);
+    EXPECT_EQ(sink.inputs.size(), 5u);
+  }
+  EXPECT_EQ(sink.CountContaining(Serial(kB1) + ": connected"), 0u);
+  Queue("B1", Ident(1, kB2));   // another device in that slot, before the first one's config came
+  Step();
+  std::ofstream(slow) << "{\"device_serial_number\":\"" << Serial(kB1) << "\"}";
+  for (int i = 0; i < 200 && !sink.CountContaining(Serial(kB2) + ": connected"); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    Step();
+  }
+  EXPECT_EQ(sink.CountContaining(Serial(kB1) + ": connected"), 0u);
+  EXPECT_EQ(sink.CountContaining(Serial(kB2) + ": connected"), 1u);
+  EXPECT_NE(ImuConfigOf(Serial(kB2)).find(Serial(kB2)), std::string::npos);
+}
+#endif

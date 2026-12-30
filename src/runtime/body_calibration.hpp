@@ -13,6 +13,13 @@
 
 namespace lh::runtime {
 
+// An expired request has an empty reason and follows both automatic limits.
+inline bool CalibrationReady(const std::string& reason, double now, double stillSince, double lastAuto, bool slow) {
+  if (reason == "VRChat") return slow;
+  if (stillSince < 0) return false;
+  return reason.empty() ? now - stillSince >= 2 && now - lastAuto >= 60 : now - stillSince >= 0.5;
+}
+
 // A leg measured standing straight: its hip joint in the waist tracker's frame, the shin's direction (ankle to knee)
 // in the foot tracker's frame, and its two bones.
 struct CalibratedLeg {
@@ -60,7 +67,7 @@ inline Eigen::Vector3d CalibratedFoot(const CalibratedLeg& leg, const Eigen::Iso
 // Keep completed samples in the same upright frame even if the head moves before another tracker recovers.
 using TrackerPositions = std::vector<std::pair<std::string, Eigen::Vector3d>>;
 inline std::optional<Eigen::Isometry3d> StandingFrame(const std::optional<Eigen::Isometry3d>& head) {
-  if (!head || !head->matrix().allFinite()) return std::nullopt;
+  if (!head || !head->matrix().allFinite() || head->linear()(1, 1) < 0.98481) return std::nullopt;
   Eigen::Vector3d right = head->linear().col(0);
   right.y() = 0;
   if (right.norm() < 0.75) return std::nullopt;
@@ -71,6 +78,7 @@ inline std::optional<Eigen::Isometry3d> StandingFrame(const std::optional<Eigen:
   return frame.inverse();
 }
 
+inline constexpr double kStandingTolerance = 0.20;
 // The session origin is arbitrary. Estimate the floor from standing eye height, even with no feet.
 inline BodyRoles GuessStandingRoles(const TrackerPositions& trackers, double height, const BodyRoles& known) {
   BodyRoles out;
@@ -83,6 +91,12 @@ inline BodyRoles GuessStandingRoles(const TrackerPositions& trackers, double hei
                         {BodyRole::Waist, BodyRole::Waist, 0.57, 0, 0.15},
                         {BodyRole::Chest, BodyRole::Chest, 0.78, 0, 0.12},
                         {BodyRole::LeftElbow, BodyRole::RightElbow, 0.68, 0.30, 0.25}};
+  // A stable assigned foot gives a standing-height check even when the room has no calibrated floor.
+  for (const auto& [serial, p] : trackers) {
+    const auto role = known.find(serial);
+    if (role != known.end() && (role->second == BodyRole::LeftFoot || role->second == BodyRole::RightFoot) &&
+        std::abs(p.y() + tall * (1 - spots[0].height)) > kStandingTolerance) return {};
+  }
   constexpr double kMaxCost = 1.35, kPairBonus = 0.25;
   const auto costAt = [tall](const Eigen::Vector3d& p, const Spot& spot) -> std::optional<double> {
     if (!p.allFinite() || std::abs(p.z()) > 0.45 || (spot.side != 0 && std::abs(p.x()) < 0.045)) return std::nullopt;
@@ -150,21 +164,59 @@ struct RoleDetection {
   std::map<std::string, Sample> samples;
   std::map<std::string, Eigen::Vector3d> stable;
   std::set<std::string> present;
-  bool finished = false;
+  bool finished = false, matched = false;
   std::string calibration;
+  double sampleHeight = 1.75;
+  std::optional<double> sampleFloor, eyeLevel;
+
+  void Restart(double now, std::string reason) {
+    if (reason.empty()) reason = std::move(calibration);  // retrying guesses must not cancel a pending measurement
+    *this = {};
+    start = now;
+    calibration = std::move(reason);
+  }
+
+  void CancelCalibration(const std::string& reason) {
+    if (calibration == reason) calibration.clear();
+  }
+
+  bool Due(double now) const { return !finished && (now - start >= 5 || now - last >= 0.05); }
+
+  void RetainPresent(const std::set<std::string>& current) {
+    const auto gone = [&](const auto& entry) { return !current.count(entry.first); };
+    std::erase_if(samples, gone);
+    if (std::erase_if(stable, gone)) matched = false;
+  }
+
+  void CheckDimensions(double height, std::optional<double> floor, std::optional<double> eyes = {}) {
+    // Keep the level of completed samples through dropouts and gradual movement.
+    if (sampleHeight == height && sampleFloor == floor &&
+        (!eyes || !eyeLevel || std::abs(*eyes - *eyeLevel) <= kStandingTolerance)) return;
+    eyeLevel.reset();
+    sampleHeight = height;
+    sampleFloor = floor;
+    samples.clear();
+    stable.clear();
+    matched = false;
+    if (last - start < 5) finished = false;
+  }
 
   // A confirmed pose can be brief. Other trackers may keep sampling once the legs are ready.
   std::string RolesApplied(bool complete, const std::map<BodyRole, std::string>& owners) {
-    finished |= complete;
     const bool ready = owners.count(BodyRole::Waist) && owners.count(BodyRole::LeftFoot) && owners.count(BodyRole::RightFoot);
+    // A complete set of claims can still be missing a foot that is about to connect.
+    if (!calibration.empty() && !ready && last - start < 5) {
+      finished = false;
+      return {};
+    }
+    finished |= complete;
     return finished || ready ? std::exchange(calibration, {}) : std::string();
   }
 
   bool Update(double now, const std::vector<DeviceUpdate>& devices, std::optional<Eigen::Isometry3d> headset,
-              const RoleSources& known) {
-    if (finished) return false;
+              const RoleSources& known, std::optional<double> floor = {}, double height = 1.75) {
+    if (!Due(now)) return false;
     const bool timeout = now - start >= 5;
-    if (!timeout && now - last < 0.05) return false;
     const auto lit = [now](const DeviceUpdate& d) {
       const auto& p = d.pose;
       return d.enabled && d.connected && p.valid && p.state == TrackingState::Tracking &&
@@ -174,7 +226,9 @@ struct RoleDetection {
     };
     for (const auto& d : devices)
       if (d.role == DeviceRole::Hmd && lit(d)) headset = IsometryFromPose(d.pose.worldFromHead);
+    if (floor && headset && std::abs(headset->translation().y() - *floor - 0.936 * height) > kStandingTolerance) headset.reset();
     const auto frame = StandingFrame(headset);
+    CheckDimensions(height, floor, frame ? std::optional(headset->translation().y()) : std::nullopt);
     if (now - last > 0.2 || !head || !headset || (head->translation() - headset->translation()).norm() > 0.06 ||
         head->linear().col(0).dot(headset->linear().col(0)) < 0.98) {
       head = headset;
@@ -182,10 +236,11 @@ struct RoleDetection {
     }
     last = now;
     bool recovering = false;
-    present.clear();
+    size_t count = 0;
     for (const auto& d : devices) {
       if (d.role != DeviceRole::Tracker || !BodyDevicePresent(d)) continue;
-      present.insert(d.serial);
+      ++count;
+      if (!present.count(d.serial)) present.insert(d.serial);
       if (stable.count(d.serial)) continue;
       const Eigen::Vector3d p = Eigen::Map<const Eigen::Vector3d>(d.pose.worldFromImu.position.data());
       const auto prior = samples.find(d.serial);
@@ -200,20 +255,36 @@ struct RoleDetection {
         if (!known.count(d.serial)) recovering = true;
         continue;
       }
+      if (stable.empty()) eyeLevel = headset->translation().y();
       stable.emplace(d.serial, *frame * sample.mean);
+      matched = false;
       samples.erase(d.serial);
     }
-    const auto gone = [&](const auto& entry) { return !present.count(entry.first); };
-    std::erase_if(samples, gone);
-    std::erase_if(stable, gone);
+    if (count != present.size()) {
+      std::erase_if(present, [&](const auto& serial) {
+        return std::none_of(devices.begin(), devices.end(), [&](const auto& d) {
+          return d.serial == serial && d.role == DeviceRole::Tracker && BodyDevicePresent(d);
+        });
+      });
+      RetainPresent(present);
+    }
     const bool candidate = std::any_of(stable.begin(), stable.end(), [&](const auto& t) { return !known.count(t.first); });
-    if (!timeout && (recovering || !candidate)) return false;
-    finished = true;
+    if (!timeout && (recovering || !candidate || matched)) return false;
+    finished = matched = true;
     return true;
   }
 
   // Match only after the final settings refresh. Manual opt-outs and conflict losers also have a source.
-  BodyRoles Match(double height, const ResolvedBodyRoles& claims) const {
+  BodyRoles Match(double height, const ResolvedBodyRoles& claims) {
+    if (height != sampleHeight) return {};
+    // The final refresh can add or release a foot. A timeout ends sampling without supplying evidence.
+    if (!sampleFloor) for (const auto& [serial, role] : claims.roles) {
+      if ((role == BodyRole::LeftFoot || role == BodyRole::RightFoot) && present.count(serial) && !stable.count(serial)) {
+        finished = last - start >= 5;
+        return {};
+      }
+    }
+    finished = true;
     BodyRoles known = claims.roles;
     for (const auto& [serial, source] : claims.sources) known.try_emplace(serial, BodyRole::None);
     return GuessStandingRoles({stable.begin(), stable.end()}, height, known);

@@ -14,6 +14,8 @@
 #include <memory>
 #include <map>
 #include "platform/platform.hpp"
+#include "platform/settings_file.hpp"
+#include "runtime/driver_session.hpp"
 #include <random>
 #include <ranges>
 #include <tuple>
@@ -800,6 +802,37 @@ TEST(RoomMap, LockedBaseMovesOnlyWhenBumped) {
   EXPECT_NEAR(room.Base(2)->worldFromBase.translation().x(), away.translation().x(), 1e-6);
 }
 
+// A locked base saved 0.6 deg off, every keyframe still fitting: too far for a refinement and too little for a move,
+// it stayed wrong for good. Solves running from two devices take it there, in glides; one device or one solve don't.
+TEST(RoomMap, LockedBaseALittleOffIsRefined) {
+  const auto off = [](const RoomMap& r, const Eigen::Isometry3d& to) {
+    return Eigen::AngleAxisd(r.Base(2)->worldFromBase.rotation().transpose() * to.rotation()).angle() * lh::kDegreesPerRadian;
+  };
+  RoomMap room;
+  room.OnBaseSeen(Config(1), {});
+  ASSERT_TRUE(room.EstablishOrigin(1, {0.0, 0.0}, 1e-6));
+  room.OnBaseSeen(Config(2), {});
+  const Eigen::Isometry3d at = Pose(3, 0.5, -2, 40), right = Eigen::Translation3d(0.005, 0, 0) * Pose(3, 0.5, -2, 40.6);
+  const Eigen::Isometry3d knocked = Pose(3, 0.5, -2, 44);
+  room.ApplySolved(2, at, 1e-6, 1e-7, 150, 1e-4);
+  ASSERT_TRUE(RoomMap::Locked(*room.Base(2)));
+  double t = 1;
+  const auto settle = [&] { for (int i = 0; i < 200; ++i) room.Advance(t += 0.05); };
+  for (int i = 0; i < 10; ++i) room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 1);  // one device
+  for (int i = 0; i < 10; ++i) room.ApplySolved(2, knocked, 1e-6, 1e-7, 150, 1e-4, 50, 2);  // 4 deg: a move, not this
+  room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 2);
+  room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 2);
+  settle();
+  EXPECT_TRUE(room.Base(2)->worldFromBase.isApprox(at, 1e-9));
+  for (int i = 0; i < 60; ++i) {
+    room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 2);
+    settle();
+    EXPECT_TRUE(RoomMap::Locked(*room.Base(2)));
+  }
+  EXPECT_LT(off(room, right), 0.1);
+  EXPECT_NEAR(room.Base(2)->worldFromBase.translation().x(), right.translation().x(), 0.002);
+}
+
 // Stations relearned together can be tied to the rest of the room by each other alone, and a solve then turns them as
 // one. Their accelerometers say they didn't turn.
 TEST(RoomMap, StationsRelearnedTogetherAreNotPlacedOffTheirAccelerometers) {
@@ -833,37 +866,6 @@ TEST(RoomMap, StationsRelearnedTogetherAreNotPlacedOffTheirAccelerometers) {
   ASSERT_TRUE(room.Base(2)->worldFromBase.isApprox(at2, 1e-9));
   room.ApplySolved(3, tilted(20, at3), 1e-6, 1e-7, 80, 1e-4);
   EXPECT_TRUE(room.Base(3)->worldFromBase.isApprox(tilted(20, at3), 1e-9));
-}
-
-// A locked base saved 0.6 deg off, every keyframe still fitting: too far for a refinement and too little for a move,
-// it stayed wrong for good. Solves running from two devices take it there, in glides; one device or one solve don't.
-TEST(RoomMap, LockedBaseALittleOffIsRefined) {
-  const auto off = [](const RoomMap& r, const Eigen::Isometry3d& to) {
-    return Eigen::AngleAxisd(r.Base(2)->worldFromBase.rotation().transpose() * to.rotation()).angle() * lh::kDegreesPerRadian;
-  };
-  RoomMap room;
-  room.OnBaseSeen(Config(1), {});
-  ASSERT_TRUE(room.EstablishOrigin(1, {0.0, 0.0}, 1e-6));
-  room.OnBaseSeen(Config(2), {});
-  const Eigen::Isometry3d at = Pose(3, 0.5, -2, 40), right = Eigen::Translation3d(0.005, 0, 0) * Pose(3, 0.5, -2, 40.6);
-  const Eigen::Isometry3d knocked = Pose(3, 0.5, -2, 44);
-  room.ApplySolved(2, at, 1e-6, 1e-7, 150, 1e-4);
-  ASSERT_TRUE(RoomMap::Locked(*room.Base(2)));
-  double t = 1;
-  const auto settle = [&] { for (int i = 0; i < 200; ++i) room.Advance(t += 0.05); };
-  for (int i = 0; i < 10; ++i) room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 1);  // one device
-  for (int i = 0; i < 10; ++i) room.ApplySolved(2, knocked, 1e-6, 1e-7, 150, 1e-4, 50, 2);  // 4 deg: a move, not this
-  room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 2);
-  room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 2);
-  settle();
-  EXPECT_TRUE(room.Base(2)->worldFromBase.isApprox(at, 1e-9));
-  for (int i = 0; i < 60; ++i) {
-    room.ApplySolved(2, right, 1e-6, 1e-7, 150, 1e-4, 50, 2);
-    settle();
-    EXPECT_TRUE(RoomMap::Locked(*room.Base(2)));
-  }
-  EXPECT_LT(off(room, right), 0.1);
-  EXPECT_NEAR(room.Base(2)->worldFromBase.translation().x(), right.translation().x(), 0.002);
 }
 
 // A base's gravity at the first start of a day differs a little from the one saved warm the session
@@ -4913,6 +4915,164 @@ TEST(CoveredHold, ExceptListIsReadAndSaved) {
   std::filesystem::remove(path);
 }
 
+TEST(DeviceSettings, WaitsForBaselineBeforeExposingReplayedDevices) {
+  SessionOptions options;
+  options.replayPath = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(options.replayPath)) GTEST_SKIP();
+  const auto path = std::filesystem::temp_directory_path() / ("lh-baseline-" + std::to_string(lh::platform::ProcessId()));
+  options.settingsPath = path.string();
+  options.disabledDevices = {"LHR-69965007"};
+  { std::ofstream(path) << "{"; }
+  std::string error;
+  options.replayRealtime = false;
+  EXPECT_FALSE(Session::Create(options)->Start(&error));
+  EXPECT_NE(error.find(options.settingsPath), std::string::npos);
+  options.replayRealtime = true;
+  auto session = Session::Create(options);
+  ASSERT_TRUE(session->Start(&error)) << error;
+  std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  const auto events = session->PollEvents();
+  EXPECT_EQ(std::count_if(events.begin(), events.end(), [&](const auto& e) {
+    return e.text.find(options.settingsPath) != std::string::npos;
+  }), 1);
+  EXPECT_TRUE(session->Snapshot().devices.empty());
+  { std::ofstream(path) << R"({"controllers":{"left":"LHR-69965007"},"disabledDevices":["LHR-002169E6"]})"; }
+  bool left = false, tracker = false;
+  for (int i = 0; i < 100 && !(left && tracker); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    for (const auto& d : session->Snapshot().devices) {
+      if (d.info.serial == "LHR-69965007") left = !d.info.enabled && d.info.controllerRole == "left_hand";
+      if (d.info.serial == "LHR-002169E6") tracker = !d.info.enabled;
+    }
+  }
+  EXPECT_TRUE(left && tracker);
+  session->Stop();
+  std::filesystem::remove(path);
+}
+
+#ifdef LH_TEST_USB
+TEST(RawCapture, LaterRecordingReplaysOnlyCurrentEndpoints) {
+  const auto root = std::filesystem::temp_directory_path() / ("lh-members-" + std::to_string(lh::platform::ProcessId()));
+  std::filesystem::create_directories(root);
+  usb::RawCaptureWriter writer;
+  usb::EndpointInfo e;
+  e.serial = "LHR-A";
+  e.configJson = kTestTrackerConfig;
+  writer.WriteEndpoint(e);
+  writer.Request((root / "first.lhraw").string());
+  writer.RemoveEndpoints({e.ep});
+  writer.Request("");
+  ++e.ep;
+  e.serial = "LHR-B";
+  writer.WriteEndpoint(e);
+  writer.Request((root / "second.lhraw").string());
+  writer.Close();
+  for (const auto& [file, id] : std::map<std::string, std::string>{{"first.lhraw", "LHR-A"}, {"second.lhraw", "LHR-B"}}) {
+    SessionOptions options;
+    options.replayPath = (root / file).string();
+    options.replayRealtime = false;
+    auto session = Session::Create(options);
+    ASSERT_TRUE(session->Start());
+    for (int i = 0; i < 100 && !session->Finished(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    const auto snapshot = session->Snapshot();
+    session->Stop();
+    ASSERT_EQ(snapshot.devices.size(), 1u);
+    EXPECT_EQ(snapshot.devices.front().info.serial, id);
+  }
+  std::filesystem::remove_all(root);
+}
+#endif
+
+TEST(DeviceSettings, AttachmentsMergeWithPreinitRegardlessOfBaselineTiming) {
+  SessionOptions options;
+  options.replayPath = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(options.replayPath)) GTEST_SKIP();
+  const auto root = std::filesystem::temp_directory_path() / ("lh-preinit-" + std::to_string(lh::platform::ProcessId()));
+  std::filesystem::create_directories(root / "preinit");
+  options.settingsPath = (root / "settings.json").string();
+  options.preinitDirectory = (root / "preinit").string();
+  options.replayRealtime = true;
+  const auto saved = nlohmann::json::parse(kTestTrackerConfig);
+  auto live = saved;
+  live["model_number"] = "live";
+  for (const auto* id : {"LHR-EMPTY", "LHR-LIVE", "LHR-LATE", "LHR-SAVED", "LHR-BAD"})
+    std::ofstream(root / "preinit" / (std::string(id) + ".json")) << saved;
+  { std::ofstream(options.settingsPath) << "{"; }
+  auto session = Session::Create(options);
+  auto* sink = dynamic_cast<IInputSink*>(session.get());
+  ASSERT_NE(sink, nullptr);
+  std::string error;
+  ASSERT_TRUE(session->Start(&error)) << error;
+  sink->OnDeviceAttached("LHR-EMPTY", "");
+  sink->OnDeviceAttached("LHR-LIVE", live.dump());
+  sink->OnDeviceAttached("LHR-BAD", "{");
+  { std::ofstream(options.settingsPath) << "{}"; }
+  std::map<std::string, DeviceInfo> devices;
+  for (int i = 0; i < 100 && !devices.count("LHR-SAVED"); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    for (const auto& d : session->Snapshot().devices) devices[d.info.serial] = d.info;
+  }
+  EXPECT_TRUE(devices["LHR-SAVED"].connected);
+  for (const auto* id : {"LHR-EMPTY", "LHR-BAD", "LHR-LATE"}) EXPECT_EQ(devices[id].configJson, saved.dump());
+  EXPECT_EQ(devices["LHR-LIVE"].model, "live");
+  // Wait for a real pose before delaying storage. Timestamps during bootstrap only track clock offsets.
+  const auto poseTime = [&] {
+    for (const auto& u : session->Updates())
+      if (u.serial == "LHR-002169E6" && u.pose.valid) return u.pose.hostTime;
+    return 0.0;
+  };
+  double first = 0;
+  for (int i = 0; !first && i < 500; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    first = poseTime();
+  }
+  ASSERT_GT(first, 0);
+  lh::platform::SettingsLock storage;
+  ASSERT_TRUE(storage.Acquire(std::chrono::milliseconds(0), nullptr, root / "preinit"));
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(900);
+  sink->OnDeviceAttached("LHR-LATE", live.dump());
+  double latest = 0;
+  while (latest < first + 0.05 && std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    latest = poseTime();
+  }
+  EXPECT_GE(latest, first + 0.05);
+  sink->OnDeviceAttached("LHR-EMPTY", live.dump());  // queued while the previous refresh is blocked
+  EXPECT_LT(std::chrono::steady_clock::now(), deadline);
+  storage.Release();
+  session->Stop();
+  for (const auto* file : {"LHR-LIVE.json", "LHR-LATE.json", "LHR-EMPTY.json"})
+    EXPECT_EQ(nlohmann::json::parse(std::ifstream(root / "preinit" / file)), live);
+  std::filesystem::remove_all(root);
+}
+
+TEST(CoveredHold, DeviceEditsPreserveOtherKeysAndRespectHostPersistence) {
+  const auto path = std::filesystem::temp_directory_path() / ("lh-device-" + std::to_string(lh::platform::ProcessId()) + ".json");
+  SessionOptions options;
+  options.replayPath = "no-such-capture.lhraw";
+  options.settingsPath = path.string();
+  for (bool standalone : {false, true}) {
+    { std::ofstream(path) << R"({"vrchatCalibration":false,"disabledDevices":["B"]})"; }
+    auto session = standalone ? Session::Create(options) : lh::runtime::DriverSession::Create(
+        options, [](const auto& file) { return lh::platform::ReadSettingsFile(file); });
+    std::string error;
+    session->Start(&error);
+    session->SetDeviceEnabled("A", false);
+    session->SetDeviceImuDisabled("A", true);
+    session->SetDeviceHoldCovered("A", false);
+    const auto settings = nlohmann::json::parse(std::ifstream(path));
+    EXPECT_EQ(settings.at("vrchatCalibration"), false);
+    EXPECT_EQ(settings.at("disabledDevices"), standalone ? nlohmann::json({"A", "B"}) : nlohmann::json({"B"}));
+    EXPECT_EQ(settings.contains("disableImuDevices"), standalone);
+    EXPECT_EQ(settings.contains("holdCoveredExcept"), standalone);
+    { std::ofstream(path) << "{"; }
+    session->SetDeviceEnabled("B", true);
+    EXPECT_EQ(std::filesystem::file_size(path), 1u);
+    session->Stop();
+  }
+  std::filesystem::remove(path);
+}
+
 // A listed tracker is never held: covered (its light hidden in a replay), it's lost; another one is held.
 TEST(CoveredHold, ListedDeviceIsNeverHeld) {
   const std::string capture = TestCapture("lh2-five-devices/input.lhraw");
@@ -4989,13 +5149,37 @@ TEST(CoveredHold, HostHeadCarriesTheChest) {
   EXPECT_EQ(without.find("moving with the body"), std::string::npos) << without;
 }
 
+TEST(BodyCalibration, OptOutCancelsOnlyPendingVrchatMeasurement) {
+  SessionOptions options;
+  options.replayPath = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(options.replayPath)) GTEST_SKIP();
+  options.replayRealtime = false;
+  options.replayTo = 6;
+  for (const std::string reason : {"VRChat", "button"}) {
+    auto session = Session::Create(options);
+    session->CalibrateBody(reason);
+    session->CancelBodyCalibration("VRChat");
+    std::string error;
+    ASSERT_TRUE(session->Start(&error)) << error;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (!session->Finished() && std::chrono::steady_clock::now() < deadline)
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    ASSERT_TRUE(session->Finished());
+    int skipped = 0;
+    for (const auto& e : session->PollEvents())
+      if (e.text.find("body calibration (" + reason + ") skipped") != std::string::npos) ++skipped;
+    session->Stop();
+    EXPECT_EQ(skipped, reason == "button" ? 1 : 0);
+  }
+}
+
 TEST(CoveredHold, WaistChangeAcrossGapClearsLearnedKneePosesWithoutLegCalibration) {
   SessionOptions options;
   options.replayPath = TestCapture("lh2-five-devices/input.lhraw");
   if (!std::filesystem::exists(options.replayPath)) GTEST_SKIP();
   const std::string knee = "LHR-69965007", waist = "LHR-002169E6";
   options.replayOnly = {knee, waist};
-  options.replayRealtime = false;
+  options.replayRealtime = true;  // allow the test to change roles while the knee is covered
   options.replayHideLight = {{knee, 8, 20}};
   options.replayTo = 14;
   auto session = Session::Create(options);
@@ -5004,25 +5188,30 @@ TEST(CoveredHold, WaistChangeAcrossGapClearsLearnedKneePosesWithoutLegCalibratio
   session->SetBodyRoles(roles);
   std::string error;
   ASSERT_TRUE(session->Start(&error)) << error;
-  bool changed = false, fallback = false;
+  std::optional<double> changedAt;
+  bool fallback = false;
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-  while (!session->Finished() && std::chrono::steady_clock::now() < deadline) {
+  const auto poll = [&] {
     for (const auto& e : session->PollEvents()) {
       if (e.serial != knee) continue;
-      if (!changed && e.text.find("placed from a pose seen lit") != std::string::npos) {
+      if (!changedAt && e.text.find("placed from a pose seen lit") != std::string::npos) {
         // Switch back while covered so the old pose would match if it survived.
         session->SetBodyRoles({{knee, BodyRole::LeftKnee}});
         session->SetBodyRoles({{knee, BodyRole::LeftKnee}, {"other", BodyRole::Waist}});
+        changedAt = session->HostNow();
         session->SetBodyRoles(roles);
-        changed = true;
-      } else if (changed && e.text.find("moving with the body around " + waist) != std::string::npos) {
+      } else if (changedAt && e.hostTime > *changedAt && e.text.find("moving with the body around " + waist) != std::string::npos) {
         fallback = true;
       }
     }
+  };
+  while (!session->Finished() && std::chrono::steady_clock::now() < deadline && !fallback) {
+    poll();
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
   session->Stop();
-  EXPECT_TRUE(changed);
+  poll();
+  EXPECT_TRUE(changedAt);
   EXPECT_TRUE(fallback);
 }
 
@@ -5168,6 +5357,14 @@ TEST(BodyCalibration, HigherPriorityDisplacesOwnerAndPartialSourcesCompose) {
   EXPECT_EQ(roles.sources.at("E"), S::Standable);
   EXPECT_EQ(roles.sources.at("F"), S::Detected);
   EXPECT_EQ(ResolveBodyRoles({"A", "B"}, owners, {}, {{"B", R::Waist}}, {{"A", R::Waist}}, {}, {}).roles.at("B"), R::Waist);
+}
+
+TEST(BodyCalibration, ExpiredRequestUsesAutomaticStillnessAndRateLimits) {
+  EXPECT_TRUE(CalibrationReady("button", 5.001, 4.501, 0, true));
+  EXPECT_FALSE(CalibrationReady("", 5.001, 4.501, -100, true));
+  EXPECT_FALSE(CalibrationReady("", 6.501, 4.501, 0, true));
+  EXPECT_TRUE(CalibrationReady("", 6.501, 4.501, -100, true));
+  EXPECT_TRUE(CalibrationReady("VRChat", 5, -1, 0, true));
 }
 
 TEST(BodyCalibration, RotatedStandingSetsAndMissingFeet) {
@@ -5370,6 +5567,151 @@ TEST(BodyCalibration, InterruptionAsOtherTrackersSettle) {
   }
 }
 
+TEST(BodyCalibration, StandingNeedsUprightHeadAndPlausibleHeightAboveKnownFloor) {
+  Eigen::Isometry3d head = Eigen::Isometry3d::Identity();
+  head.translation().y() = 1.2;
+  EXPECT_FALSE(StandingFrame(head * Eigen::AngleAxisd(1.57, Eigen::Vector3d::UnitX())));
+  std::vector devices{LitTracker("L"), LitTracker("R")};
+  devices[0].pose.worldFromImu.position = {-0.12, 0.08, 0};
+  devices[1].pose.worldFromImu.position = {0.12, 0.08, 0};
+  RoleDetection seated, standing;
+  for (int tick = 0; tick <= 10; ++tick) {
+    const double now = tick * 0.1;
+    for (auto& d : devices) d.pose.hostTime = now;
+    EXPECT_FALSE(seated.Update(now, devices, head, {}, 0.0));
+    EXPECT_EQ(standing.Update(now, devices, head, {}, -0.44), tick == 10);
+  }
+  EXPECT_TRUE(seated.stable.empty());
+  EXPECT_EQ(standing.stable.size(), 2u);
+}
+
+TEST(BodyCalibration, KnownFootRejectsSeatedKneeGuessWithoutAWorldFloor) {
+  using R = BodyRole;
+  Eigen::Isometry3d head = Eigen::Isometry3d::Identity();
+  std::vector devices{LitTracker("L"), LitTracker("R"), LitTracker("excluded")};
+  devices[0].pose.worldFromImu.position = {-0.12, 3.10, 0};
+  devices[1].pose.worldFromImu.position = {0.12, 3.10, 0};
+  const ResolvedBodyRoles claims{{{"L", R::LeftFoot}}, {{"L", RoleSource::Manual}, {"excluded", RoleSource::Manual}}, {}};
+  for (double eyes : {1.20, 1.65}) for (bool interrupted : {false, true}) {
+    head.translation().y() = 3 + eyes;
+    RoleDetection window;
+    const int ready = interrupted ? 16 : 10;
+    for (int tick = 0; tick <= ready; ++tick) {
+      const double now = tick * 0.1;
+      for (auto& d : devices) d.pose.hostTime = now;
+      devices[0].pose.valid = !interrupted || tick != 5;
+      devices[2].pose.valid = tick != 9;  // the excluded tracker never holds up detection
+      if (window.Update(now, devices, head, claims.sources) && tick < ready) {
+        EXPECT_TRUE(window.Match(1.75, claims).empty());
+      }
+      EXPECT_EQ(window.finished, tick == ready);
+    }
+    const auto roles = window.Match(1.75, claims);
+    if (eyes == 1.20) EXPECT_TRUE(roles.empty());
+    else EXPECT_EQ(roles, (BodyRoles{{"R", R::RightFoot}}));
+  }
+}
+
+TEST(BodyCalibration, CompletedEvidenceMustShareAnEyeLevelAcrossDropouts) {
+  const ResolvedBodyRoles claims{{{"L", BodyRole::LeftFoot}}, {{"L", RoleSource::Manual}}, {}};
+  std::vector devices{LitTracker("L"), LitTracker("R")};
+  devices[0].pose.worldFromImu.position = {-0.12, 0.10, 0};
+  devices[1].pose.worldFromImu.position = {0.12, 0.10, 0};
+  for (bool seated : {true, false}) {
+    RoleDetection window;
+    Eigen::Isometry3d head = Eigen::Isometry3d::Identity();
+    for (int tick = 0; tick <= 24; ++tick) {
+      const double now = tick * 0.1;
+      head.translation().y() = tick > 10 && seated ? 1.20 : 1.65;
+      devices[0].pose.valid = tick <= 10;
+      devices[1].pose.valid = tick > 10;
+      for (auto& d : devices) d.pose.hostTime = now;
+      if (window.Update(now, devices, tick == 11 ? std::nullopt : std::optional(head), claims.sources)) {
+        const auto roles = window.Match(1.75, claims);
+        if (seated) { EXPECT_TRUE(roles.empty()); }
+        else { EXPECT_EQ(roles.at("R"), BodyRole::RightFoot); }
+      }
+    }
+    EXPECT_EQ(window.stable.count("L"), !seated);
+    EXPECT_EQ(window.finished, !seated);
+  }
+}
+
+TEST(BodyCalibration, CoveredAssignedFootCannotAuthorizeGuessesAtTimeout) {
+  using R = BodyRole;
+  const ResolvedBodyRoles claims{{{"L", R::LeftFoot}}, {{"L", RoleSource::Manual}}, {}};
+  std::vector devices{LitTracker("L"), LitTracker("R")};
+  devices[0].pose.valid = false;
+  devices[1].pose.worldFromImu.position = {0.12, 0.10, 0};
+  for (const bool floor : {false, true}) {
+    RoleDetection window;
+    Eigen::Isometry3d head = Eigen::Isometry3d::Identity();
+    head.translation().y() = floor ? 1.65 : 1.20;
+    const int end = floor ? 10 : 50;
+    for (int tick = 0; tick <= end; ++tick) {
+      const double now = tick * 0.1;
+      for (auto& device : devices) device.pose.hostTime = now;
+      // The foot was unassigned at sampling time, then claimed by the final SteamVR refresh.
+      if (window.Update(now, devices, head, {}, floor ? std::optional(0.) : std::nullopt)) {
+        const auto guesses = window.Match(1.75, claims);
+        if (!floor) { EXPECT_TRUE(guesses.empty()); }
+        if (!floor && tick == 10) {
+          auto released = window;
+          EXPECT_FALSE(released.Match(1.75, {}).empty());
+          EXPECT_TRUE(released.finished);
+        }
+      }
+      EXPECT_EQ(window.finished, tick == end);
+    }
+    EXPECT_TRUE(window.finished);
+    EXPECT_EQ(window.Match(1.75, claims), floor ? (BodyRoles{{"R", R::RightFoot}}) : BodyRoles{});
+  }
+}
+
+TEST(BodyCalibration, MembershipHeightAndFloorChangesInvalidateEarlierStandingSamples) {
+  Eigen::Isometry3d head = Eigen::Isometry3d::Identity();
+  head.translation().y() = 1.65;
+  std::vector devices{LitTracker("A"), LitTracker("B")};
+  devices[0].pose.worldFromImu.position = {-0.12, 0.10, 0};
+  RoleDetection window;
+  for (int tick = 0; tick <= 10; ++tick) {
+    const double now = tick * 0.1;
+    for (auto& d : devices) d.pose.hostTime = now;
+    devices[1].pose.valid = tick != 5;
+    EXPECT_FALSE(window.Update(now, devices, head, {}, 0.0));
+  }
+  ASSERT_EQ(window.stable.size(), 1u);
+  EXPECT_FALSE(window.Due(1.01));
+  EXPECT_TRUE(window.Due(1.1));
+  EXPECT_TRUE(window.Match(2.2, {}).empty());
+  auto gap = window;
+  gap.RetainPresent({"B"});
+  gap.RetainPresent({"A", "B"});
+  devices[0].pose.valid = false;
+  auto taller = window, raisedFloor = window;
+  for (int tick = 11; tick <= 16; ++tick) {
+    const double now = tick * 0.1;
+    for (auto& d : devices) d.pose.hostTime = now;
+    EXPECT_EQ(gap.Update(now, devices, head, {}, 0.0), tick == 16);
+    EXPECT_FALSE(taller.Update(now, devices, head, {}, 0.0, 2.2));
+    EXPECT_FALSE(raisedFloor.Update(now, devices, head, {}, 0.5));
+  }
+  EXPECT_EQ(gap.Match(1.75, {}), (BodyRoles{{"B", BodyRole::Waist}}));
+  EXPECT_TRUE(taller.stable.empty());
+  EXPECT_TRUE(raisedFloor.stable.empty());
+}
+
+TEST(BodyCalibration, MissingFootWaitsForTimeoutBeforeMeasuring) {
+  RoleDetection window;
+  window.calibration = "VRChat";
+  EXPECT_TRUE(window.RolesApplied(true, {}).empty());
+  EXPECT_FALSE(window.finished);
+  EXPECT_TRUE(window.Update(5, {}, {}, {}));
+  EXPECT_EQ(window.RolesApplied(true, {}), "VRChat");
+  EXPECT_TRUE(window.finished);
+  EXPECT_TRUE(window.RolesApplied(true, {}).empty());
+}
+
 TEST(BodyCalibration, FootReconnectedBeforeFirstSampleKeepsDetectionOpen) {
   using R = BodyRole;
   std::vector devices{LitTracker("W"), LitTracker("L"), LitTracker("R")};
@@ -5386,11 +5728,12 @@ TEST(BodyCalibration, FootReconnectedBeforeFirstSampleKeepsDetectionOpen) {
   };
   devices[2].connected = false;
   ASSERT_TRUE(refresh());
-  devices[2].connected = true;
   RoleDetection window;
   window.calibration = "button";
   EXPECT_TRUE(window.RolesApplied(refresh(), owners).empty());
   ASSERT_FALSE(window.finished);
+  devices[2].connected = true;
+  ASSERT_FALSE(refresh());
 
   Eigen::Isometry3d head = Eigen::Isometry3d::Identity();
   head.translation().y() = 1.65;
@@ -5400,6 +5743,29 @@ TEST(BodyCalibration, FootReconnectedBeforeFirstSampleKeepsDetectionOpen) {
     EXPECT_EQ(window.Update(now, devices, head, claims.sources), tick == 10);
   }
   EXPECT_EQ(window.Match(1.75, claims), (BodyRoles{{"R", R::RightFoot}}));
+  owners[R::RightFoot] = "R";
+  EXPECT_EQ(window.RolesApplied(true, owners), "button");
+  EXPECT_TRUE(window.RolesApplied(true, owners).empty());
+}
+
+TEST(BodyCalibration, GuessOnlyRetryPreservesAPendingMeasurementExactlyOnce) {
+  using R = BodyRole;
+  for (const std::string reason : {"VRChat", "button"}) {
+    RoleDetection window;
+    window.Restart(0, reason);
+    std::map<R, std::string> owners{{R::Waist, "W"}, {R::LeftFoot, "L"}};
+    EXPECT_TRUE(window.RolesApplied(true, owners).empty());
+    window.Restart(1, {});
+    EXPECT_TRUE(window.RolesApplied(true, owners).empty());
+    auto optedOut = window;
+    optedOut.CancelCalibration("VRChat");
+    owners[R::RightFoot] = "R";
+    EXPECT_EQ(optedOut.RolesApplied(true, owners), reason == "VRChat" ? "" : reason);
+    EXPECT_EQ(window.RolesApplied(true, owners), reason);
+    EXPECT_TRUE(window.RolesApplied(true, owners).empty());
+    window.Restart(2, {});
+    EXPECT_TRUE(window.RolesApplied(true, owners).empty());
+  }
 }
 
 TEST(BodyCalibration, LateFootAssignmentMeasuresOnceEvenIfOtherTrackersAreMissing) {
@@ -5419,49 +5785,6 @@ TEST(BodyCalibration, LateFootAssignmentMeasuresOnceEvenIfOtherTrackersAreMissin
 }
 
 #ifdef LH_TEST_USB
-// The room map's file on a disk that takes 1.5 s a write: poses and reports go on meanwhile (upstream issue 336). The
-// file deleted while it runs still resets the room, and what the session learned is in it at the end.
-TEST(SessionReplay, ASlowDiskDoesntStopThePoses) {
-  using namespace std::chrono_literals;
-  using Clock = std::chrono::steady_clock;
-  const std::string capture = TestCapture("lh2-five-devices/input.lhraw");
-  if (!std::filesystem::exists(capture)) GTEST_SKIP();
-  const auto room = (std::filesystem::temp_directory_path() / ("lh-test-slow-disk-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
-  std::filesystem::remove(room);
-  std::atomic<int> writes{0};
-  std::atomic<bool> slow{true};
-  SessionOptions options;
-  options.beforeRoomWrite = [&] { ++writes; if (slow) std::this_thread::sleep_for(1500ms); };
-  options.replayPath = capture;
-  options.replayRealtime = true;
-  options.roomMapPath = room;
-  auto session = Session::Create(options);
-  std::string error;
-  ASSERT_TRUE(session->Start(&error)) << error;
-  double longest = 0;
-  bool reset = false, deleted = false;
-  const auto start = Clock::now();
-  while (Clock::now() - start < 25s && !reset) {
-    const auto t = Clock::now();
-    session->Updates();
-    longest = std::max(longest, std::chrono::duration<double>(Clock::now() - t).count());
-    if (!deleted && std::filesystem::exists(room) && Clock::now() - start > 5s) {
-      slow = false;   // (a reset writes its map before it goes on)
-      std::this_thread::sleep_for(1600ms);
-      deleted = std::filesystem::remove(room);
-    }
-    for (const auto& e : session->PollEvents()) reset = reset || e.text.find("room map file deleted") != std::string::npos;
-    std::this_thread::sleep_for(1ms);
-  }
-  EXPECT_GE(writes, 1);
-  EXPECT_LT(longest, 1.0) << "a pose read waited for the disk";
-  EXPECT_TRUE(deleted);
-  EXPECT_TRUE(reset) << "the deleted file wasn't noticed";
-  session->Stop();
-  EXPECT_TRUE(std::filesystem::exists(room));
-  std::filesystem::remove(room);
-}
-
 // lh2-five-devices, played twice over, in its own learned room, with the origin base tilted 5 deg while nothing ran: it
 // is placed anew, and the room around it stays level (upstream issue 321, the first part).
 TEST(SessionReplay, OriginTiltedWhileNothingRan) {
@@ -5522,6 +5845,49 @@ TEST(SessionReplay, OriginTiltedWhileNothingRan) {
       }
   std::filesystem::remove_all(dir);
 }
+
+// The room map's file on a disk that takes 1.5 s a write: poses and reports go on meanwhile. The
+// file deleted while it runs still resets the room, and what the session learned is in it at the end.
+TEST(SessionReplay, ASlowDiskDoesntStopThePoses) {
+  using namespace std::chrono_literals;
+  using Clock = std::chrono::steady_clock;
+  const std::string capture = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(capture)) GTEST_SKIP();
+  const auto room = (std::filesystem::temp_directory_path() / ("lh-test-slow-disk-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
+  std::filesystem::remove(room);
+  std::atomic<int> writes{0};
+  std::atomic<bool> slow{true};
+  SessionOptions options;
+  options.beforeRoomWrite = [&] { ++writes; if (slow) std::this_thread::sleep_for(1500ms); };
+  options.replayPath = capture;
+  options.replayRealtime = true;
+  options.roomMapPath = room;
+  auto session = Session::Create(options);
+  std::string error;
+  ASSERT_TRUE(session->Start(&error)) << error;
+  double longest = 0;
+  bool reset = false, deleted = false;
+  const auto start = Clock::now();
+  while (Clock::now() - start < 25s && !reset) {
+    const auto t = Clock::now();
+    session->Updates();
+    longest = std::max(longest, std::chrono::duration<double>(Clock::now() - t).count());
+    if (!deleted && std::filesystem::exists(room) && Clock::now() - start > 5s) {
+      slow = false;   // (a reset writes its map before it goes on)
+      std::this_thread::sleep_for(1600ms);
+      deleted = std::filesystem::remove(room);
+    }
+    for (const auto& e : session->PollEvents()) reset = reset || e.text.find("room map file deleted") != std::string::npos;
+    std::this_thread::sleep_for(1ms);
+  }
+  EXPECT_GE(writes, 1);
+  EXPECT_LT(longest, 1.0) << "a pose read waited for the disk";
+  EXPECT_TRUE(deleted);
+  EXPECT_TRUE(reset) << "the deleted file wasn't noticed";
+  session->Stop();
+  EXPECT_TRUE(std::filesystem::exists(room));
+  std::filesystem::remove(room);
+}
 #endif
 
 #ifdef LH_TEST_USB
@@ -5573,7 +5939,7 @@ struct HeldSaves {
 }  // namespace
 
 // The room map deleted while a save of it is under way: the save doesn't bring it back, and the room is reset as for
-// any deletion (upstream issue 336).
+// any deletion.
 TEST(SessionReplay, ADeletionDuringASaveStillResetsTheRoom) {
   const std::string capture = TestCapture("lh2-five-devices/input.lhraw");
   if (!std::filesystem::exists(capture)) GTEST_SKIP();
@@ -5675,4 +6041,18 @@ TEST(RoomMapFile, ACrashWhileReplacingKeepsTheMap) {
     EXPECT_FALSE(std::filesystem::exists(path + ".tmp"));
   }
   std::filesystem::remove(path);
+}
+// A user folder with letters outside the system's code page, as MSVC takes a plain string for a path.
+TEST(RoomMap, IsSavedInAFolderWithAnyName) {
+  const auto dir = std::filesystem::temp_directory_path() /
+                   std::filesystem::path(u8"lh-test-Matt\u00e9o-\u304b-" + std::filesystem::path(std::to_string(lh::platform::ProcessId())).u8string());
+  std::filesystem::create_directories(dir);
+  const std::string path = lh::platform::PathUtf8(dir / "roommap.json");
+  std::string error;
+  EXPECT_TRUE(RoomMap().Save(path, &error)) << error;
+  EXPECT_TRUE(std::filesystem::exists(dir / "roommap.json"));
+  bool deleted = false;
+  EXPECT_TRUE(RoomMap().Save(path, &error, &deleted)) << error;
+  EXPECT_FALSE(deleted);
+  std::filesystem::remove_all(dir);
 }

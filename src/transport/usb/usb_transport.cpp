@@ -484,9 +484,11 @@ void UsbTransport::TakeLateOpens() {
 }
 
 void UsbTransport::SetCapture(const std::string& path) {
-  std::lock_guard lock(captureMutex_);
-  captureRequest_ = path;
-  haveCaptureRequest_ = true;
+  capture_.Request(path);
+}
+
+bool UsbTransport::FinishCapture(double timeout) {
+  return capture_.Drain(timeout) && capture_.Healthy();
 }
 
 bool UsbTransport::Start() {
@@ -1099,7 +1101,11 @@ void UsbTransport::Stop() {
   for (auto& o : pending_) hid_close(o.dev);
   pending_.clear();
   std::set<DeviceId> detached;
-  for (auto& o : open_) { hid_close(o.dev); if (!o.disconnected) detached.insert(o.info.serial); }
+  for (auto& o : open_) {
+    hid_close(o.dev);
+    capture_.RemoveEndpoints({o.info.ep});
+    if (!o.disconnected) detached.insert(o.info.serial);
+  }
   open_.clear();
   {
     std::lock_guard lock(pathsMutex_);
@@ -1227,28 +1233,7 @@ void UsbTransport::Run() {
         open_.push_back(o);
       }
     }
-    if (haveCaptureRequest_) {
-      std::optional<std::string> path;
-      {
-        std::lock_guard lock(captureMutex_);
-        path.swap(captureRequest_);
-        haveCaptureRequest_ = false;
-      }
-      if (path) {
-        capture_.Close();
-        if (!path->empty()) {
-          if (!capture_.Open(*path)) Log(LogLevel::Error, "cannot open capture %s\n", path->c_str());
-          else {
-            for (const auto& o : open_) capture_.WriteEndpoint(o.info);
-            // Doorman Dongle devices too: they wrote theirs when they attached, before this
-            // file existed, and without them every report of theirs in it was unreadable (a
-            // recording started mid-session had no Doorman devices at all).
-            for (const auto& dongle : DoormanDongles())
-              for (const auto& e : dongle->Endpoints()) capture_.WriteEndpoint(e);
-          }
-        }
-      }
-    }
+    if (capture_.TakeOpenFailure()) Log(LogLevel::Error, "cannot open the capture file\n");
     std::vector<HapticCommand> commands;
     { std::lock_guard lock(hapticMutex_); commands.swap(haptics_); }
     for (const auto& command : commands) {
@@ -1454,6 +1439,7 @@ void UsbTransport::Run() {
       Log(LogLevel::Info, "%s: unplugged (%s)\n", it->info.serial.c_str(), it->path.c_str());
       if (!it->receiver.empty()) DropReceiver(it->receiver);
       hid_close(it->dev);
+      capture_.RemoveEndpoints({it->info.ep});
       decoder_.RemoveEndpoint(it->info.ep);
       if (it->info.kind == EndpointKind::Imu && it->receiver.empty()) doormanCarriers_.RemoveWired(it->info.serial);
       {

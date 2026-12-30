@@ -6,12 +6,14 @@
 #include <optional>
 #include <Eigen/Geometry>
 #include <gtest/gtest.h>
+#include "openvr/background_writer.hpp"
 #include "openvr/hand_skeleton.hpp"
 #include "openvr/raw_alignment.hpp"
 #include "openvr/settings_cache.hpp"
 #include "openvr/steam_rooms.hpp"
 #include "openvr/vrchat_calibration.hpp"
 #include "openvr/tracker_roles.hpp"
+#include "report/tracker_assignments.hpp"
 #include "runtime/room_map.hpp"
 #include <fstream>
 #include <set>
@@ -880,6 +882,68 @@ TEST(Skeleton, ThumbReleasesAndGlidesBetweenButtons) {
   EXPECT_LT((last - tip(hand.Evaluate(stick, false))).norm(), 2e-3f) << "settles on the stick";
 }
 
+TEST(Telemetry, HeadposeRequiresParentHelloAndCurrentRegistration) {
+  lh::openvr::HeadposePeer peer;
+  const nlohmann::json hello{{"type", "hello"}, {"protocol", 1}, {"pid", 42}, {"name", "openhouse"}};
+  const nlohmann::json state{{"type", "state"}, {"settings", {{"headposeSerials", {"LHR-A", "Maker", ""}}}}};
+  EXPECT_FALSE(peer.Accept(state, 42));
+  EXPECT_FALSE(peer.Accept(hello, 43));
+  for (const auto key : {"name", "protocol", "pid"}) {
+    auto bad = hello;
+    bad.erase(key);
+    EXPECT_FALSE(peer.Accept(bad, 42));
+  }
+  EXPECT_FALSE(peer.hello);
+  EXPECT_TRUE(peer.keys.empty());
+  ASSERT_TRUE(peer.Accept(hello, 42));
+  ASSERT_TRUE(peer.Accept(state, 42));
+  EXPECT_EQ(peer.keys, (std::set<std::string>{"\"LHR-A\":", "\"Maker\":"}));
+  EXPECT_TRUE(peer.Accept({{"type", "state"}}, 42));
+  EXPECT_TRUE(peer.keys.empty());
+}
+
+TEST(Telemetry, LegacyParentCanOnlyAlignItsLiveRadioDevices) {
+  lh::openvr::HeadposePeer peer;
+  const nlohmann::json hello{{"type", "hello"}, {"protocol", 1}, {"pid", 42}, {"name", "openhouse"}};
+  const nlohmann::json device{{"serial", "LHR-0123ABCD"}, {"enabled", true}, {"connected", true}, {"state", "tracking"}};
+  nlohmann::json state{{"type", "state"}, {"settings", {{"live", true}}}, {"devices", {device}}};
+  auto& devices = state["devices"];
+  const nlohmann::json invalid{{"connected", false}, {"enabled", false}, {"state", "disconnected"}};
+  for (const auto& [field, value] : invalid.items()) {
+    auto other = device;
+    other["serial"] = "LHR-11111111";
+    other[field] = value;
+    devices.push_back(other);
+  }
+  for (const auto serial : {"unrelated", "LHR-ZZZZZZZZ", "LHR-12345678other"}) {
+    auto other = device;
+    other["serial"] = serial;
+    devices.push_back(other);
+  }
+  EXPECT_FALSE(peer.Accept(state, 42));
+  EXPECT_TRUE(peer.keys.empty());
+  ASSERT_TRUE(peer.Accept(hello, 42));
+  ASSERT_TRUE(peer.Accept(state, 42));
+  EXPECT_EQ(peer.keys, (std::set<std::string>{"\"LHR-0123ABCD\":"}));
+  state["settings"]["live"] = false;
+  ASSERT_TRUE(peer.Accept(state, 42));
+  EXPECT_TRUE(peer.keys.empty());
+  state["settings"]["live"] = true;
+  for (const auto& ids : {nlohmann::json::array(), nlohmann::json("invalid"), nlohmann::json(nullptr)}) {
+    state["settings"]["headposeSerials"] = ids;
+    ASSERT_TRUE(peer.Accept(state, 42));
+    EXPECT_TRUE(peer.keys.empty());
+  }
+  state["settings"].erase("headposeSerials");
+  ASSERT_TRUE(peer.Accept(state, 42));  // a modern parent can withdraw its list
+  EXPECT_TRUE(peer.keys.empty());
+  peer = {};
+  ASSERT_TRUE(peer.Accept(hello, 42));
+  state["settings"]["roleDetection"] = {{"status", "idle"}};
+  ASSERT_TRUE(peer.Accept(state, 42));
+  EXPECT_TRUE(peer.keys.empty());
+}
+
 TEST(Telemetry, ServesHelloBacklogStateAndLogsOnLoopback) {
   lh::openvr::TelemetryServer server;
   const int port = 36840 + 100 + int(lh::platform::ProcessId() % 500);
@@ -895,12 +959,12 @@ TEST(Telemetry, ServesHelloBacklogStateAndLogsOnLoopback) {
   auto readLines = [&](int want) {
     std::vector<nlohmann::json> out;
     std::string buf;
-    for (int i = 0; i < 200 && int(out.size()) < want; ++i) {
-      char chunk[4096];
+    for (int i = 0; i < 1000 && int(out.size()) < want; ++i) {
+      char chunk[65536];
       const long n = lh::net::RecvSome(s, chunk, sizeof chunk);
       if (n > 0) buf.append(chunk, size_t(n));
       for (size_t nl; (nl = buf.find('\n')) != std::string::npos; buf.erase(0, nl + 1)) out.push_back(nlohmann::json::parse(buf.substr(0, nl)));
-      if (int(out.size()) < want) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      if (n <= 0 && int(out.size()) < want) std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     return out;
   };
@@ -930,11 +994,29 @@ TEST(Telemetry, ServesHelloBacklogStateAndLogsOnLoopback) {
   dongles[0].repeaters = {{0, true, 0.1, 60, 55}};
   dongles[1].serial = "OHDG-B"; dongles[1].role = 1; dongles[1].mainBase = 0x21436587; dongles[1].mainSerial = "OHDG-A";
   dongles[1].following = true; dongles[1].heardPerSec[2] = 100; dongles[1].heardRssi[2] = -62;
-  server.PublishState(2.0, snapshot, {}, receivers, {false, 3, 0.005}, dongles);
+  snapshot.devices.emplace_back().info.serial = "A";
+  snapshot.devices.emplace_back().info.serial = "next-tick";
+  lh::DeviceUpdate disabled;
+  disabled.serial = "A";
+  disabled.enabled = false;
+  lh::DeviceUpdate arrived;
+  arrived.serial = "B";  // not registered in the slower snapshot yet
+  server.SetSettings({{"trackerRoles", {{"B", "waist"}}}});
+  server.SetSettings(nullptr);  // ignore a malformed replacement
+  auto session = lh::runtime::DriverSession::Create({}, {});
+  session->SetDeviceImuDisabled("B", true);
+  session->SetDeviceHoldCovered("B", false);
+  server.PublishState(2.0, snapshot, {disabled, arrived}, receivers, {false, 3, 0.005}, dongles, *session);
   server.Log(2.1, lh::LogLevel::Debug, "", "[multi] chatter");
   auto next = readLines(2);
   ASSERT_GE(next.size(), 2u);
   EXPECT_EQ(next[0]["type"], "state");
+  ASSERT_EQ(next[0]["devices"].size(), 2u);
+  EXPECT_EQ(next[0]["devices"][0]["enabled"], false);
+  EXPECT_EQ(next[0]["devices"][1]["serial"], "B");
+  EXPECT_EQ(next[0]["devices"][1]["imuDisabled"], true);
+  EXPECT_EQ(next[0]["devices"][1]["holdCovered"], false);
+  EXPECT_EQ(next[0]["settings"]["trackerRoles"]["B"], "waist");
   EXPECT_EQ(next[0]["room"]["epoch"], 3);
   EXPECT_FALSE(next[0]["room"]["settled"].get<bool>());
   EXPECT_NEAR(next[0]["bases"][0]["sigma"].get<double>(), 0.017, 1e-9);
@@ -953,6 +1035,65 @@ TEST(Telemetry, ServesHelloBacklogStateAndLogsOnLoopback) {
   EXPECT_EQ(dj[1]["main"], "OHDG-A");
   EXPECT_EQ(dj[1]["heard"], nlohmann::json::parse(R"([{"slot":2,"perSec":100.0,"rssi":-62}])"));
   EXPECT_EQ(next[1]["level"], "DEBUG");
+
+  // The server reads commands on the same pass that sends this log. Leave the command queued at Stop.
+  const std::string command = "{\"type\":\"command\",\"cmd\":\"detectRoles\"}\n";
+  ASSERT_EQ(lh::net::SendSome(s, command.data(), command.size()), long(command.size()));
+  server.Log(2.2, lh::LogLevel::Info, "", "before restart");
+  ASSERT_EQ(readLines(1).size(), 1u);
+  lh::net::Close(s);
+  s = lh::net::ConnectLoopback(port);
+  ASSERT_NE(s, lh::net::kInvalid);
+  const auto reconnect = readLines(4);
+  ASSERT_EQ(reconnect.size(), 4u);
+  EXPECT_EQ(reconnect.back()["text"], "before restart");
+  lh::net::Close(s);
+  server.Stop();
+
+  ASSERT_TRUE(server.Start(port + 1, "second-host", &error)) << error;
+  EXPECT_TRUE(server.TakeCommands().empty());
+  s = lh::net::ConnectLoopback(port + 1);
+  ASSERT_NE(s, lh::net::kInvalid);
+  server.Log(3, lh::LogLevel::Info, "", "current");
+  const auto again = readLines(2);
+  ASSERT_EQ(again.size(), 2u);
+  EXPECT_EQ(again.front()["host"], "second-host");
+  EXPECT_EQ(again.back()["text"], "current");
+  server.PublishState(3.0, {}, {}, {}, {}, {}, *session);
+  const auto fresh = readLines(1);
+  ASSERT_EQ(fresh.size(), 1u);
+  EXPECT_EQ(fresh.front()["settings"], nlohmann::json::object());
+
+  std::string burst;
+  for (size_t i = 0; i <= server.kMaxPending; ++i) burst += command;
+  ASSERT_EQ(lh::net::SendSome(s, burst.data(), burst.size()), long(burst.size()));
+  char byte;
+  long received = 0;
+  for (int i = 0; i < 100 && received == 0; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    received = lh::net::RecvSome(s, &byte, 1);
+  }
+  EXPECT_LT(received, 0);
+  EXPECT_EQ(server.TakeCommands().size(), server.kMaxPending);
+  lh::net::Close(s);
+
+  for (int i = 0; i < 9; ++i) server.Log(4, lh::LogLevel::Info, "", std::string(1 << 20, 'x'));
+  server.Log(5, lh::LogLevel::Info, "", "newest");
+  s = lh::net::ConnectLoopback(port + 1);
+  ASSERT_NE(s, lh::net::kInvalid);
+  const auto recent = readLines(9);  // hello, seven full lines and the last small line
+  ASSERT_EQ(recent.size(), 9u);
+  EXPECT_EQ(recent.front()["host"], "second-host");
+  EXPECT_EQ(recent.back()["text"], "newest");
+
+  const std::string prefix(60 << 10, 'x'), suffix = std::string(5 << 10, 'y') + "\n";
+  ASSERT_EQ(lh::net::SendSome(s, prefix.data(), prefix.size()), long(prefix.size()));
+  std::this_thread::sleep_for(std::chrono::milliseconds(40));
+  ASSERT_EQ(lh::net::SendSome(s, suffix.data(), suffix.size()), long(suffix.size()));
+  for (int i = 0; i < 100 && lh::net::RecvSome(s, &byte, 1) == 0; ++i)
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  EXPECT_LT(lh::net::RecvSome(s, &byte, 1), 0);
+  EXPECT_TRUE(server.TakeCommands().empty());
   lh::net::Close(s);
   server.Stop();
 }
@@ -1703,6 +1844,28 @@ TEST(VrchatCalibration, FollowsTheNewestLog) {
   // A newer log disappears after the original has received ordinary writes.
   std::ofstream(file, std::ios::app) << "ordinary log line\n";
   EXPECT_FALSE(late.Poll(4).confirmed);
+  // Hiding and restoring a log must not replay its previous confirmation.
+  const auto hidden = logs / "hidden.txt";
+  fs::rename(file, hidden);
+  EXPECT_FALSE(late.Poll(4.1).confirmed);
+  fs::rename(hidden, file);
+  EXPECT_FALSE(late.Poll(4.2).confirmed);
+  std::ofstream(file, std::ios::app) << "x [IK Debug Log] Calibrating trackers...\n"
+                                    << "x [IK Debug Log] Restore tracking...\n";
+  EXPECT_TRUE(late.Poll(4.3).confirmed);
+  std::ofstream(file, std::ios::app) << "x [IK Debug Log] Calibrating trackers...\nx [IK Debug Log] Restore track";
+  EXPECT_TRUE(late.Poll(4.4).calibrating);
+  fs::rename(file, hidden);
+  late.Poll(4.5);
+  std::ofstream(hidden, std::ios::app) << "ing...\nx [IK Debug Log] Restore tracking...\n";
+  fs::rename(hidden, file);
+  EXPECT_FALSE(late.Poll(4.6).confirmed);
+  fs::rename(file, hidden);
+  late.Poll(4.7);
+  std::ofstream(file) << "x [IK Debug Log] Calibrating trackers...\n"
+                      << "x [IK Debug Log] Restore tracking...\n" << std::string(fs::file_size(hidden), '\n');
+  EXPECT_TRUE(late.Poll(4.8).confirmed);  // different prefix at the same path
+  fs::remove(hidden);
   const auto newer = logs / "output_log_newer.txt";
   std::ofstream(newer) << "x [IK Debug Log] Changed player height... eye height:1.62\n"
                        << "x [IK Debug Log] Calibrating trackers...\n"
@@ -1745,6 +1908,17 @@ TEST(VrchatCalibration, FollowsTheNewestLog) {
   EXPECT_FALSE(e.calibrating);
   EXPECT_FALSE(e.confirmed);
   EXPECT_EQ(e.eyeHeight, 0);
+
+  // The non-newest cursor needs a boundary even if no append has been read yet.
+  const auto skipped = logs / "output_log_skipped.txt";
+  std::ofstream(skipped) << std::string(256, 'X');
+  fs::last_write_time(skipped, now - std::chrono::hours(3));
+  lh::openvr::VrchatLogWatcher replacedEarly;
+  EXPECT_FALSE(replacedEarly.Poll(0).confirmed);
+  std::ofstream(skipped) << "[IK Debug Log] Calibrating trackers...\n[IK Debug Log] Restore tracking...\n"
+                         << std::string(300, 'Y');
+  EXPECT_TRUE(replacedEarly.Poll(1).confirmed);
+  fs::remove(skipped);
 
   // Each log can have a calibration and an unfinished line at the same time.
   std::ofstream(older, std::ios::app) << "x [IK Debug Log] Calibrating trackers...\n"
@@ -1804,6 +1978,223 @@ TEST(VrchatCalibration, FollowsTheNewestLog) {
   e = late.Poll(22);
   EXPECT_NEAR(e.eyeHeight, 1.61, 1e-9);
   EXPECT_FALSE(e.confirmed);
+
+  for (int slot : {11, 12}) {
+    std::ofstream(replaced) << "[IK Debug Log] Calibrating trackers...\n"
+        << "[IK Debug Log] Avatar calibration for tracker: R as " << slot << " (primary)\n"
+        << "[IK Debug Log] Restore tracking...\n";
+    fs::last_write_time(replaced, now + std::chrono::seconds(100 + slot * 2));
+    EXPECT_EQ(late.Poll(22).slots["R"], slot);
+    fs::last_write_time(replaced, now + std::chrono::seconds(101 + slot * 2));
+    EXPECT_FALSE(late.Poll(22).confirmed);
+  }
+
+  // Consume simultaneous appends, including on filesystems with coarse timestamps.
+  const auto append = [&](const auto& path, const char* serial, int seconds) {
+    std::ofstream(path, std::ios::app) << "[IK Debug Log] Calibrating trackers...\n"
+        << "[IK Debug Log] Avatar calibration for tracker: " << serial << " as 13 (primary)\n"
+        << "[IK Debug Log] Restore tracking...\n";
+    fs::last_write_time(path, now + std::chrono::seconds(seconds));
+  };
+  for (int tie : {0, 1}) {
+    append(file, "A", 101 + tie);
+    append(older, "B", 102);
+    EXPECT_TRUE(late.Poll(23).slots.count("B"));
+    fs::remove(older);
+    EXPECT_FALSE(late.Poll(24).confirmed);
+    append(file, "C", 103);
+    EXPECT_TRUE(late.Poll(25).slots.count("C"));
+    std::ofstream(older) << "\n";
+    late.Poll(26);
+  }
+  std::ofstream(file, std::ios::app) << std::string(100000, 'x') << "[IK Debug Log] Calibrating trackers...\n";
+  EXPECT_FALSE(late.Poll(27).calibrating);
+
+  // A vanished path can be reused for a longer log, without inheriting a pending calibration.
+  std::ofstream(older, std::ios::app) << "[IK Debug Log] Calibrating trackers...\n";
+  EXPECT_TRUE(late.Poll(28).calibrating);
+  const auto size = fs::file_size(older);
+  fs::remove(older);
+  late.Poll(29);
+  std::ofstream(older) << std::string(size, '\n') << "[IK Debug Log] Restore tracking...\n";
+  EXPECT_FALSE(late.Poll(30).confirmed);
+  std::ofstream(older, std::ios::app) << "[IK Debug Log] Calibrating trackers...\n";
+  EXPECT_TRUE(late.Poll(30.1).calibrating);
+  const auto previousSize = fs::file_size(older);
+  std::ofstream(older) << std::string(previousSize, '\n') << "[IK Debug Log] Restore tracking...\n";
+  EXPECT_FALSE(late.Poll(30.2).confirmed);
+
+#ifndef _WIN32
+  // A temporarily unreadable append keeps its place in history. Confirmation and height advance independently.
+  const auto deny = [&](bool blocked) {
+    fs::permissions(file, fs::perms::owner_read, blocked ? fs::perm_options::remove : fs::perm_options::add);
+    return !std::ifstream(file);
+  };
+  if (deny(true)) {
+    std::ofstream(file, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.64\n";
+    append(file, "DELAYED", 104);
+    append(older, "NEW", 105);
+    EXPECT_TRUE(late.Poll(31).slots.count("NEW"));
+    deny(false);
+    e = late.Poll(32);
+    EXPECT_FALSE(e.confirmed);
+    EXPECT_NEAR(e.eyeHeight, 1.64, 1e-9);
+
+    deny(true);
+    std::ofstream(file, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.60\n";
+    append(file, "OLDER", 106);
+    std::ofstream(older, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.70\n";
+    append(older, "NEWEST", 107);
+    EXPECT_NEAR(late.Poll(33).eyeHeight, 1.70, 1e-9);
+    deny(false);
+    append(file, "LATER", 104);  // fresh bytes after the failed prefix, with a reordered clock
+    e = late.Poll(34);
+    EXPECT_EQ(e.eyeHeight, 0);
+    EXPECT_TRUE(e.slots.count("LATER"));
+
+    // Unrelated bytes appended to A after B must not make A's earlier events newer.
+    for (bool newestFirst : {false, true}) {
+      const auto restrict = [&](const auto& path, bool block) {
+        fs::permissions(path, fs::perms::owner_read, block ? fs::perm_options::remove : fs::perm_options::add);
+      };
+      restrict(file, true);
+      restrict(older, true);
+      // Force both retry histories past their cap before the competing confirmations.
+      for (int tick = 0; tick < 160; ++tick) {
+        std::ofstream(file, std::ios::app) << "noise\n";
+        std::ofstream(older, std::ios::app) << "noise\n";
+        late.Poll(34);
+      }
+      std::ofstream(file, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.51\n";
+      append(file, "FIRST", 100);
+      late.Poll(34.1);
+      std::ofstream(older, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.61\n";
+      append(older, "SECOND", 100);
+      late.Poll(34.2);
+      std::ofstream(file, std::ios::app) << "noise\n";
+      late.Poll(34.3);
+      restrict(newestFirst ? older : file, false);
+      e = late.Poll(34.4);
+      EXPECT_TRUE(e.slots.count(newestFirst ? "SECOND" : "FIRST"));
+      EXPECT_NEAR(e.eyeHeight, newestFirst ? 1.61 : 1.51, 1e-9);
+      restrict(newestFirst ? file : older, false);
+      e = late.Poll(34.5);
+      EXPECT_EQ(e.confirmed, !newestFirst);
+      if (!newestFirst) EXPECT_TRUE(e.slots.count("SECOND"));
+      EXPECT_NEAR(e.eyeHeight, newestFirst ? 0 : 1.61, 1e-9);
+      std::ofstream(file, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.71\n";
+      append(file, "FRESH", 99);
+      e = late.Poll(34.6);
+      EXPECT_TRUE(e.slots.count("FRESH"));
+      EXPECT_NEAR(e.eyeHeight, 1.71, 1e-9);
+    }
+
+    // An hour of growth at two polls per second. Each kind of event supersedes a different prefix.
+    deny(true);
+    append(file, "TOO_EARLY", 108);
+    std::ofstream(file, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.50\n";
+    for (int tick = 0; tick < 7200; ++tick) {
+      std::ofstream(file, std::ios::app) << "still writing\n";
+      if (tick == 100)
+        std::ofstream(older, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.72\n";
+      if (tick == 200)
+        std::ofstream(file, std::ios::app) << "[IK Debug Log] Changed player height... eye height:1.68\n";
+      if (tick == 6000) append(older, "ACTIVE", 109);
+      e = late.Poll(35 + tick * 0.5);
+      ASSERT_EQ(e.confirmed, tick == 6000);
+      ASSERT_EQ(e.eyeHeight, tick == 100 ? 1.72 : 0.0);
+    }
+    deny(false);
+    e = late.Poll(3635);
+    EXPECT_FALSE(e.confirmed);
+    EXPECT_NEAR(e.eyeHeight, 1.68, 1e-9);
+    append(file, "RECOVERED", 108);
+    EXPECT_TRUE(late.Poll(3636).slots.count("RECOVERED"));
+
+    // Rewinding a replaced file must not revive the stale part of a delayed read.
+    std::ofstream(file, std::ios::app) << "[IK Debug Log] Calibrating trackers...\n";
+    EXPECT_TRUE(late.Poll(3637).calibrating);
+    deny(true);
+    const auto before = fs::file_size(file);
+    std::ofstream(file) << std::string(before, '\n');
+    append(file, "REPLACEMENT", 110);
+    append(older, "CURRENT", 111);
+    EXPECT_TRUE(late.Poll(3638).slots.count("CURRENT"));
+    deny(false);
+    std::ofstream(file, std::ios::app) << "ordinary line\n";
+    EXPECT_FALSE(late.Poll(3639).confirmed);
+  }
+  deny(false);
+#ifdef __linux__
+  // A previously unindexed Proton library can hold a session from before opt-in.
+  const auto external = dir / "external";
+  const auto extraLogs = external / fs::relative(logs, library);
+  fs::create_directories(extraLogs);
+  const auto historical = extraLogs / "output_log_existing.txt";
+  append(historical, "HISTORY", 120);
+  lh::openvr::VrchatLogWatcher discovery;
+  EXPECT_FALSE(discovery.Poll(0).confirmed);
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  std::ofstream(apps / "libraryfolders.vdf", std::ios::app) << "\n\"path\" \"" << external.string() << "\"\n";
+  fs::permissions(extraLogs, fs::perms::owner_exec);
+  if (::access(extraLogs.c_str(), R_OK) != 0) {
+    EXPECT_THROW(discovery.Poll(10), fs::filesystem_error);
+  }
+  fs::permissions(extraLogs, fs::perms::owner_all);
+  std::ofstream(historical, std::ios::app) << "ordinary line\n";
+  EXPECT_FALSE(discovery.Poll(11).confirmed);
+  append(historical, "CURRENT", 121);
+  EXPECT_TRUE(discovery.Poll(12).slots.count("CURRENT"));
+  append(extraLogs / "output_log_new.txt", "NEW", 122);
+  EXPECT_TRUE(discovery.Poll(13).slots.count("NEW"));
+  fs::remove_all(external);
+#endif
+#endif
+
+  lh::openvr::VrchatMonitor monitor;
+  auto poll = [&](double now) {
+    for (int i = 0; i < 2000; ++i) {
+      if (auto result = monitor.Tick(now)) return *result;
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    ADD_FAILURE() << "no poll result";
+    return lh::openvr::VrchatMonitor::Result{};
+  };
+  const auto bad = logs / "output_log_unreadable.txt";
+  fs::create_directory(bad);  // cannot establish its offset
+  EXPECT_TRUE(poll(0).failed);
+  EXPECT_FALSE(monitor.Ready());
+  fs::remove(bad);
+  EXPECT_FALSE(monitor.Tick(0.49));
+  EXPECT_TRUE(poll(0.5).found);
+  EXPECT_TRUE(monitor.Ready());
+  auto confirm = [&] {
+    std::ofstream(replaced, std::ios::app) << "[IK Debug Log] Calibrating trackers...\n"
+                                         << "[IK Debug Log] Restore tracking...\n";
+    fs::last_write_time(replaced, now + std::chrono::seconds(110));
+  };
+  confirm();
+  EXPECT_FALSE(monitor.Tick(1));
+  monitor.Reset();  // opt out and back in with a result outstanding
+  EXPECT_FALSE(monitor.Ready());
+  EXPECT_FALSE(poll(1).event.confirmed);
+  EXPECT_TRUE(monitor.Ready());
+  confirm();
+  EXPECT_TRUE(poll(1.5).event.confirmed);
+  EXPECT_FALSE(poll(2).event.confirmed);
+  {
+    // As VRChat writes it, open all along: Windows' directory listing keeps the size from before.
+    std::ofstream open(replaced, std::ios::app);
+    open << "[IK Debug Log] Calibrating trackers...\n[IK Debug Log] Restore tracking...\n" << std::flush;
+    EXPECT_TRUE(poll(2.5).event.confirmed);
+  }
+  // A large, unterminated sparse append must not delay shutdown.
+  fs::resize_file(file, 64u << 20);
+  EXPECT_FALSE(monitor.Tick(3));
+  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  const auto stopping = std::chrono::steady_clock::now();
+  monitor.Stop();
+  EXPECT_LT(std::chrono::steady_clock::now() - stopping, std::chrono::seconds(2));
 #ifdef _WIN32
   _wputenv_s(L"USERPROFILE", lh::platform::ToWide(previous).c_str());
 #else
@@ -1811,6 +2202,29 @@ TEST(VrchatCalibration, FollowsTheNewestLog) {
   else setenv("HOME", previous.c_str(), 1);
 #endif
   fs::remove_all(dir);
+}
+
+TEST(TrackerRoles, ReportIsASnapshotOfEffectiveAssignments) {
+  using lh::report::TrackerAssignments;
+  const std::set<std::string> present{"A", "B", "C", "D", "E", "F", "G", "H"};
+  nlohmann::json settings = {
+      {"trackerRoles", {{"A", "waist"}, {"B", "chest"}, {"C", "left foot"}, {"D", "right foot"},
+                        {"E", "left knee"}, {"offline", "right knee"}}},
+      {"trackerRoleSources", {{"A", "Manual"}, {"B", "VRChat"}, {"C", "SteamVR"}, {"D", "Standable"},
+                              {"E", "Detected"}, {"F", "Manual"}, {"G", "Manual"}}},
+      {"bodyRoles", {{"G", {{"role", "waist"}, {"unusedBy", "A"}}}}}};
+  const auto summary = TrackerAssignments(present, settings, "sampling");
+  settings["trackerRoles"]["A"] = "right knee";
+  std::istringstream in(summary);
+  std::string words;
+  for (std::string word; in >> word;) words += word + " ";
+  EXPECT_EQ(words, "Tracker assignments Detection status: Sampling Serial Role Source "
+                   "A Waist Manual B Chest VRChat C Left foot SteamVR D Right foot Standable E Left knee Detected "
+                   "F No role Manual G Conflict Manual Waist assigned to A H Unassigned ");
+  EXPECT_NE(TrackerAssignments({"G"}, settings, "idle").find("stale"), std::string::npos);
+  EXPECT_NE(TrackerAssignments(present, settings, "").find("Unavailable"), std::string::npos);
+  settings.erase("trackerRoleSources");
+  EXPECT_NE(TrackerAssignments(present, settings, "complete").find("Unavailable"), std::string::npos);
 }
 
 TEST(TrackerRoles, SteamAssignments) {
@@ -1823,6 +2237,36 @@ TEST(TrackerRoles, SteamAssignments) {
   EXPECT_EQ(SteamTrackerRole("TrackerRole_Waist"), R::Waist);
   EXPECT_EQ(SteamTrackerRole("TrackerRole_Camera"), R::None);
   EXPECT_EQ(SteamTrackerRole(""), R::None);
+}
+
+TEST(TrackerRoles, ArrivalWaitsForTheRegistrationBatchBeforeDisplacingAnOwner) {
+  using namespace lh::runtime;
+  using R = lh::BodyRole;
+  const BodyRoles legs{{"W", R::Waist}, {"L", R::LeftFoot}, {"R", R::RightFoot}};
+  auto session = lh::Session::Create();
+  session->SetBodyRoles(legs);
+  session->LoadBodyCalibration(R"({"waist":"W","legs":{
+    "L":{"shinAxis":[0,1,0],"thigh":0.45,"shin":0.45},
+    "R":{"shinAxis":[0,1,0],"thigh":0.45,"shin":0.45}}})");
+  ASSERT_FALSE(session->BodyCalibration().empty());
+  std::map<R, std::string> owners{{R::Waist, "W"}};
+  std::map<std::string, std::string> hosts{{"W","W"}, {"L","L"}, {"R","R"}, {"A",""}};
+  const auto resolve = [&](const BodyRoles& manual, const BodyRoles& steam) {
+    const auto eligible = lh::openvr::AssignableTrackers(hosts, manual);
+    return ResolveBodyRoles(eligible, owners, manual, {}, steam, lh::openvr::RadioRoles({{"A", R::Waist}}, hosts), legs);
+  };
+  const auto pending = resolve({}, {});
+  EXPECT_EQ(pending.roles, legs);
+  EXPECT_LT(pending.sources.size(), hosts.size());
+  session->SetBodyRoles(pending.roles);
+  EXPECT_EQ(resolve({{"A", R::None}}, {}).sources.at("A"), RoleSource::Manual);
+  EXPECT_EQ(resolve({{"A", R::Chest}}, {}).roles.at("A"), R::Chest);
+  hosts["A"] = "A";
+  const auto registered = resolve({}, {{"A", R::Chest}});
+  EXPECT_EQ(registered.roles.at("A"), R::Chest);
+  EXPECT_EQ(registered.roles.at("W"), R::Waist);
+  session->SetBodyRoles(registered.roles);
+  EXPECT_FALSE(session->BodyCalibration().empty());
 }
 
 TEST(TrackerRoles, RegisteredSerialAndRadioFallback) {
@@ -1919,7 +2363,76 @@ TEST(SteamRooms, NamesOnlyBasesSteamVRLists) {
   std::filesystem::remove_all(dir);
 }
 
-// A slow disk holds up the cache's thread, not the one that asks (upstream issue 337).
+// A room whose bases SteamVR doesn't list yet is written once it does, and again when it lists more of them, without
+// a restart and without touching the file in between (upstream issue 320).
+TEST(SteamRooms, WritesTheUniverseOnceSteamVRListsItsBases) {
+  const auto dir = std::filesystem::temp_directory_path() / ("lh-test-steamlater-" + std::to_string(lh::platform::ProcessId()));
+  std::filesystem::create_directories(dir);
+  const std::string path = (dir / "lighthousedb.json").string();
+  std::ofstream(path) << R"({"revision": 4, "known_objects": [], "known_universes": [], "base_stations": []})";
+  const auto read = [&] { std::ifstream in(path); return nlohmann::json::parse(in); };
+  const auto list = [&](uint32_t serial) {
+    auto j = read();
+    j["base_stations"].push_back({{"config", {{"serialNumber", serial}}}});
+    std::ofstream(path) << j;
+  };
+  const auto named = [&] {
+    std::vector<uint32_t> serials;
+    const auto j = read();
+    for (const auto& u : j.at("known_universes"))
+      for (const auto& b : u.at("base_stations")) serials.push_back(b.at("base_serial_number"));
+    return serials;
+  };
+  lh::openvr::UniverseBase a, b;
+  a.serial = 2;
+  b.serial = 3;
+  lh::openvr::UniverseWriter writer;
+  std::string error;
+  const auto write = [&](double now) { return writer.Write(now, path, "55", "room and poses", {a, b}, &error); };
+  EXPECT_EQ(write(0), 0u) << error;
+  EXPECT_EQ(named(), std::vector<uint32_t>{});
+  list(2);
+  EXPECT_EQ(write(10), 0u) << "at most every 30 s";
+  EXPECT_EQ(write(31), 1u) << error;
+  EXPECT_EQ(named(), std::vector<uint32_t>{2});
+  const auto revision = read().at("revision");
+  EXPECT_EQ(write(62), 0u) << error;
+  EXPECT_EQ(read().at("revision"), revision) << "nothing new: left alone";
+  list(3);
+  EXPECT_EQ(write(93), 2u) << error;
+  EXPECT_EQ(named(), (std::vector<uint32_t>{2, 3}));
+  EXPECT_EQ(write(124), 0u) << error;
+  std::filesystem::remove_all(dir);
+}
+
+// File writes wait for the disk on the writer's thread, in order, and none is lost at the end.
+TEST(BackgroundWriter, PostingNeverWaitsForAWrite) {
+  using namespace std::chrono_literals;
+  std::vector<int> done;   // the jobs' (this thread's before Start and after Stop)
+  lh::openvr::BackgroundWriter writer;
+  EXPECT_TRUE(writer.Post([&] { done.push_back(0); }));
+  EXPECT_EQ(done, std::vector<int>{0}) << "not started: done at once";
+  writer.Start();
+  std::mutex disk;
+  disk.lock();
+  writer.Post([&] { std::lock_guard busy(disk); done.push_back(1); });
+  EXPECT_TRUE(writer.Post([&] { done.push_back(2); }, lh::openvr::BackgroundWriter::kMaxBytes));
+  EXPECT_FALSE(writer.Post([&] { done.push_back(-1); }, 1)) << "that far behind: a line is dropped";
+  EXPECT_TRUE(writer.Post([&] { writer.Post([&] { done.push_back(4); }); done.push_back(3); }));   // never a file
+  disk.unlock();
+  writer.Drain();
+  writer.Post([] { throw std::runtime_error("a write failed"); });
+  writer.Stop();
+  EXPECT_EQ(done, (std::vector<int>{0, 1, 2, 3, 4}));
+  writer.Post([&] { done.push_back(5); });
+  EXPECT_EQ(done.back(), 5);
+  writer.Start();   // the next session
+  writer.Post([&] { done.push_back(6); });
+  writer.Drain();
+  EXPECT_EQ(done.back(), 6);
+}
+
+// A slow disk holds up the cache's thread, not the one that asks.
 TEST(SettingsCache, ASlowReadDoesntHoldUpTheReader) {
   using namespace std::chrono_literals;
   std::mutex m;
@@ -1973,6 +2486,24 @@ TEST(SettingsCache, ASlowReadDoesntHoldUpTheReader) {
 
 // The driver can write a file before it first reads it (moving old settings over at start): edits from outside, as
 // the overlay makes them, are still picked up.
+TEST(SettingsCache, UnreadableFirstFileRetriesWithoutEnablingDefaults) {
+  std::atomic<bool> bad{true};
+  lh::openvr::SettingsCache cache([&](const std::string&) -> std::optional<nlohmann::json> {
+    if (bad) return {};
+    return nlohmann::json{{"vrchatCalibration", false}};
+  }, std::chrono::milliseconds(5));
+  bool loaded;
+  EXPECT_TRUE(cache.Get("prefs", &loaded).empty());
+  EXPECT_FALSE(loaded);
+  bad = false;
+  for (int i = 0; i < 400 && !loaded; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    cache.Get("prefs", &loaded);
+  }
+  EXPECT_TRUE(loaded);
+  EXPECT_FALSE(cache.Get("prefs").value("vrchatCalibration", true));
+}
+
 TEST(SettingsCache, AFileWrittenBeforeItsFirstReadIsStillWatched) {
   using namespace std::chrono_literals;
   std::atomic<int> value{1};
@@ -1983,46 +2514,4 @@ TEST(SettingsCache, AFileWrittenBeforeItsFirstReadIsStillWatched) {
   value = 2;
   for (int i = 0; i < 400 && cache.Get("a").value("v", 0) != 2; ++i) std::this_thread::sleep_for(5ms);
   EXPECT_EQ(cache.Get("a").value("v", 0), 2);
-}
-
-// A room whose bases SteamVR doesn't list yet is written once it does, and again when it lists more of them, without
-// a restart and without touching the file in between (upstream issue 320).
-TEST(SteamRooms, WritesTheUniverseOnceSteamVRListsItsBases) {
-  const auto dir = std::filesystem::temp_directory_path() / ("lh-test-steamlater-" + std::to_string(lh::platform::ProcessId()));
-  std::filesystem::create_directories(dir);
-  const std::string path = (dir / "lighthousedb.json").string();
-  std::ofstream(path) << R"({"revision": 4, "known_objects": [], "known_universes": [], "base_stations": []})";
-  const auto read = [&] { std::ifstream in(path); return nlohmann::json::parse(in); };
-  const auto list = [&](uint32_t serial) {
-    auto j = read();
-    j["base_stations"].push_back({{"config", {{"serialNumber", serial}}}});
-    std::ofstream(path) << j;
-  };
-  const auto named = [&] {
-    std::vector<uint32_t> serials;
-    const auto j = read();
-    for (const auto& u : j.at("known_universes"))
-      for (const auto& b : u.at("base_stations")) serials.push_back(b.at("base_serial_number"));
-    return serials;
-  };
-  lh::openvr::UniverseBase a, b;
-  a.serial = 2;
-  b.serial = 3;
-  lh::openvr::UniverseWriter writer;
-  std::string error;
-  const auto write = [&](double now) { return writer.Write(now, path, "55", "room and poses", {a, b}, &error); };
-  EXPECT_EQ(write(0), 0u) << error;
-  EXPECT_EQ(named(), std::vector<uint32_t>{});
-  list(2);
-  EXPECT_EQ(write(10), 0u) << "at most every 30 s";
-  EXPECT_EQ(write(31), 1u) << error;
-  EXPECT_EQ(named(), std::vector<uint32_t>{2});
-  const auto revision = read().at("revision");
-  EXPECT_EQ(write(62), 0u) << error;
-  EXPECT_EQ(read().at("revision"), revision) << "nothing new: left alone";
-  list(3);
-  EXPECT_EQ(write(93), 2u) << error;
-  EXPECT_EQ(named(), (std::vector<uint32_t>{2, 3}));
-  EXPECT_EQ(write(124), 0u) << error;
-  std::filesystem::remove_all(dir);
 }
