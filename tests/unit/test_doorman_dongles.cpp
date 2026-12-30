@@ -1124,6 +1124,29 @@ TEST_F(Doorman, ChannelPolicyAppliesLiveAndSingleDonglePollsChannels) {
   EXPECT_EQ(LastHome("A0"), 0xFC00);
 }
 
+// The stop doesn't wait for the reader: a report made while it hung got a recording cut short (upstream issue 353).
+TEST_F(Doorman, AStoppedRecordingIsWholeWithTheReaderHanging) {
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 0, kA1, 0b1);
+  const auto file = (configs / "hang.lhraw").string();
+  transport->SetCapture(file);
+  constexpr int kReports = 7000;
+  for (int i = 0; i < kReports; ++i) {
+    Queue("A0", Imu(0, uint8_t(i)));
+    if (i % 50 == 49) Access::Pump(*transport, t += 0.01);
+  }
+  Access::Pump(*transport, t += 0.01);
+  transport->SetCapture("");
+  // From here on the reader never runs again.
+  ASSERT_TRUE(transport->FinishCapture(5));
+  lh::usb::RawCaptureReader reader;
+  ASSERT_TRUE(reader.Open(file));
+  int reports = 0;
+  ASSERT_TRUE(reader.ReadAll([](const auto&) {}, [&](const auto&) { ++reports; })) << "cut short";
+  EXPECT_GE(reports, kReports);
+}
+
 TEST_F(Doorman, UnplugOneOfTwoKeepsTheOtherAndReplugReopensIt) {
   Plug("A", L"TESTA");
   Plug("B", L"TESTB");
