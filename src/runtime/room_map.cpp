@@ -11,6 +11,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 #include <numeric>
 #include <ranges>
 
@@ -106,6 +107,17 @@ double RoomMap::Now() {
 bool RoomMap::Load(const std::string& path, std::string* error) {
   try {
     std::ifstream in(platform::FsPath(path));
+    // Held by another program (a virus scanner, a backup) it counted as missing, and a new room was saved over it.
+    const auto until = std::chrono::steady_clock::now() + kFileWait;
+    for (std::error_code ec; !in && std::filesystem::exists(platform::FsPath(path), ec);) {
+      if (std::chrono::steady_clock::now() >= until) {
+        if (error) *error = "room map " + path + ": another program holds it, starting a new map";
+        return false;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      in.clear();
+      in.open(platform::FsPath(path));
+    }
     if (!in) { if (error) error->clear(); return true; }
     json j = json::parse(in, nullptr, false);
     in.close();

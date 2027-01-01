@@ -6622,6 +6622,27 @@ TEST(RoomMapFile, ARacingDeletionIsNotWrittenOver) {
 }
 #endif
 
+#ifdef _WIN32
+// Another program holding the file (a virus scanner, a backup) is waited for: it counted as no file, a new room.
+TEST(RoomMapFile, AHeldFileIsWaitedFor) {
+  const std::string path = (std::filesystem::temp_directory_path() / ("lh-test-held-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
+  std::string error;
+  ASSERT_TRUE(RoomMap::Write(path, RoomMap().Text(), &error)) << error;
+  const auto hold = [&] { return CreateFileW(lh::platform::FsPath(path).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr); };
+  HANDLE held = hold();
+  ASSERT_NE(held, INVALID_HANDLE_VALUE);
+  RoomMap map;
+  EXPECT_FALSE(map.Load(path, &error)) << "held all the time: said so, not taken for a missing one";
+  EXPECT_NE(error.find("holds it"), std::string::npos) << error;
+  std::thread release([&] { std::this_thread::sleep_for(std::chrono::milliseconds(300)); CloseHandle(held); });
+  EXPECT_TRUE(map.Load(path, &error)) << error;
+  release.join();
+  EXPECT_TRUE(error.empty()) << error;
+  std::filesystem::remove(path);
+  EXPECT_TRUE(map.Load(path, &error)) << "a missing one is a new room, at once";
+}
+#endif
+
 // A crash halfway through that replace leaves the map cut up and the new one whole beside it: the new one is loaded.
 // With the map gone, one beside it isn't brought back: it was deleted.
 TEST(RoomMapFile, ACrashWhileReplacingKeepsTheMap) {
