@@ -20,6 +20,7 @@
  *      listens find without the retry scan (spare tails, sibling turns, probe turns), also while relaying.
  *  12. A follower that stops hearing its leader keeps polling every device while it looks for it.
  *  11. In step with more devices than the shared count: no restart storm, every device polled in turn.
+ *  13. A dongle on a charger leaves its devices to one on a PC, and takes one nobody else does.
  *   hop_test            exit status 0 when every check passed */
 #include <stdio.h>
 #include <stdlib.h>
@@ -711,6 +712,7 @@ static void test_repeater_mode(void)
 {
   memset(&pairs.r, 0, sizeof pairs.r); pairs.r.rmagic = ROLE_MAGIC;
   pairing_until_ms = 0; own_dev_ms = 0; auto_listen_ms = 0; auto_rep = 0; pairs_dirty = 0;
+  link_set_pc(1);
   uint8_t en = 9;
   CHECK(cmd_repeater_mode(0xFF, &en) == 0 && en == 1, "repeater mode on by default: %u", en);
   CHECK(cmd_repeater_mode(2, 0) == 2, "0x31 value 2 refused");
@@ -2905,6 +2907,87 @@ static int run_storm(void)
   return fails != 0;
 }
 
+/* A dongle on a charger with devices paired (test 13). pc: the other dongle's JOIN says it's on a PC. */
+static void other_join(int pc, int devices)
+{
+  const uint32_t base = 0x4C21A7F0u;
+  uint8_t p[DML_JOIN_LEN_C] = { DML_JOIN };
+  memcpy(p + 1, &base, 4);
+  p[14] = 0xFF; p[22] = (uint8_t)((devices ? 0x40 : 0) | (pc ? DML_JOIN_F_PC : 0)); p[28] = 60; p[29] = (uint8_t)devices;
+  const uint32_t check = dml_join_check(p);
+  memcpy(p + DML_JOIN_LEN_S, &check, 4);
+  sy_heard(p, DML_JOIN_LEN_C, us_now());
+}
+static void charger(void)
+{
+  repeater_main(0, 0, 0); list_reset();
+  memset(ent_ask_ms, 0, sizeof ent_ask_ms); memset(ent_keep_ms, 0, sizeof ent_keep_ms); memset(sy_peer, 0, sizeof sy_peer);
+  pairs.r.flags = 0; pairs.r.role = 0; auto_rep = 0; sy_sibling_rx = 0; pc_seen = pc_on = 0; pc_main_ms = 0;
+  ms_ticks = 200000;
+  for (int i = 0; i < 2; i++) { uint8_t id[8]; dev_id(i, id); memcpy(plist.e[i].id, id, 8); plist.e[i].used = 1; bind(i, i); }
+}
+/* Device 0 asks every 200 ms while the other dongle is heard; the ms until it's taken (-1: not within `ms`). */
+static int asks(int pc, int ms)
+{
+  for (int t = 0; t <= ms; t += 200, ms_ticks += 200) {
+    other_join(pc, 1); jreq(0, 0);
+    if (sl[0].active) { answered(0); return t; }
+  }
+  return -1;
+}
+static void test_charger_yield(void)
+{
+  charger(); jreq(0, 0);
+  CHECK(sl[0].active, "no other dongle: takes its device at once");
+  charger();
+  CHECK(asks(0, 1000) == 0, "other dongle not on a PC, or older: takes it at once");
+  charger(); link_set_pc(1);
+  CHECK(asks(1, 1000) == 0, "on a PC itself: takes it at once");
+  charger(); link_set_pc(1); link_set_pc(0);
+  CHECK(asks(1, 1000) == 0, "its PC went off: as before");
+  charger(); pairs.r.flags = ROLE_F_NO_AUTO;
+  CHECK(asks(1, 1000) == 0, "repeater mode off: takes it at once");
+  /* left to the dongle on the PC, and taken when that one doesn't */
+  charger();
+  const int t = asks(1, 30000);
+  CHECK(t >= (int)PC_WAIT_MS - 200 && t <= (int)PC_WAIT_MS + 400, "nobody took it: taken after %d ms", t);
+  ms_ticks += 1000; other_join(1, 1); pc_release();
+  CHECK(sl[0].active, "one it had to take isn't let go right away");
+  ms_ticks += PC_KEEP_MS; other_join(1, 1); pc_release();
+  CHECK(!sl[0].active, "let go again after PC_KEEP_MS");
+  /* asking now and then only (on the other dongle in between): never its own */
+  charger();
+  for (int i = 0; i < 20; i++) { other_join(1, 1); jreq(0, 0); ms_ticks += PC_ASK_GAP_MS + 500; }
+  CHECK(!sl[0].active, "a device that is elsewhere in between isn't taken");
+  /* devices it has when the PC's dongle turns up are let go, all of them, and it can be a repeater at once */
+  charger(); jreq(0, 0); answered(0); jreq(1, 0); answered(1);
+  CHECK(sl[0].active && sl[1].active, "both on the charger's dongle");
+  pc_release();
+  CHECK(sl[0].active && sl[1].active, "kept while no PC's dongle is heard");
+  auto_may_listen(2);
+  CHECK(!auto_idle(), "devices on a moment ago: a dongle");
+  other_join(1, 0); pc_release();
+  CHECK(!sl[0].active && !sl[1].active, "let go for the dongle on the PC");
+  CHECK(auto_idle(), "then a repeater without the 30 s wait");
+  CHECK(pairs.used == 3, "still paired");
+  /* the PC's dongle gone: its devices are its own again */
+  ms_ticks += PC_HEARD_MS + 10; jreq(0, 0);
+  CHECK(sl[0].active, "PC's dongle not heard any more: takes it at once");
+  /* plugged into a PC */
+  charger(); other_join(1, 1); link_set_pc(1); jreq(0, 0);
+  CHECK(sl[0].active, "plugged into a PC: a normal dongle at once");
+  pc_release();
+  CHECK(sl[0].active, "and keeps it");
+  /* pairing by hand isn't put off, and what it says itself */
+  charger(); other_join(1, 1); pairing_until_ms = ms_ticks + 30000u; jreq(5, 1);
+  CHECK(slot_of(5) >= 0 && sl[slot_of(5)].active, "pairing works as before");
+  link_set_pc(1);
+  join_beacon(0); CHECK(pkt_tx[1 + 22] & DML_JOIN_F_PC, "its JOIN says it's on a PC");
+  link_set_pc(0);
+  join_beacon(0); CHECK(!(pkt_tx[1 + 22] & DML_JOIN_F_PC), "and that it isn't");
+  list_reset(); pc_seen = pc_on = 0; pc_main_ms = 0;
+  printf("  charger: devices left to the PC's dongle, taken after %d ms when nobody does\n", t);
+}
 int main(int argc, char **argv)
 {
   if (argc > 1 && !strcmp(argv[1], "storm")) return run_storm();
@@ -2969,7 +3052,7 @@ int main(int argc, char **argv)
   test_late_service();
   test_full_cycle();
   test_join_time();
-  test_repeater_paired();
+  test_repeater_paired(); test_charger_yield();
   test_home_split(); test_garbled_join();
   test_torn_save();                                         /* last: it leaves a list behind */
   printf("hop_test: %d checks, %d failed\n", checks, fails);

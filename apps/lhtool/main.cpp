@@ -22,7 +22,6 @@
 #include <thread>
 
 #include "platform/platform.hpp"
-#include "platform/settings_file.hpp"
 #include "lh/input_sink.hpp"
 #include "lh/session.hpp"
 #include "lh/tracker.hpp"
@@ -195,7 +194,7 @@ int Usage() {
           "        measure it, off the sorted hits (it's on by default)\n"
           "      --mixed-switch: flip that switch at S capture seconds, as it was live\n"
           "      --hide-light: drop that device's light from FROM to TO capture seconds, as if covered; the hold keys\n"
-          "        (holdCoveredTrackers/Controllers/Seconds, moveCoveredBody/Arms) come from --settings, roles from --role\n"
+          "        (holdCoveredTrackers/Controllers, moveCoveredBody/Arms) come from --settings, roles from --role\n"
           "        (Waist, Chest, Left/RightKnee, Foot, Ankle, Elbow, Wrist), body height (1.2-2.2 m, from the driver log's 'body height' line)\n"
           "        from --body-height\n"
           "      liblh session: shared room map, roles from device JSON, Index input; JSON Lines\n"
@@ -389,7 +388,13 @@ int ConfigsCommand(int argc, char** argv) {
   return written ? 0 : 1;
 }
 
-// liblh session front end: one JSON line per device per sample tick, plus events.
+int StopCapture(lh::usb::UsbTransport& transport, const std::string& path) {
+  transport.Stop();
+  if (path.empty() || transport.CaptureHealthy()) return 0;
+  fprintf(stderr, "failed to write capture %s\n", path.c_str());
+  return 1;
+}
+
 int HapticsCommand(int argc, char** argv) {
   if (argc < 3) return Usage();
   lh::InputSinkBase sink;
@@ -405,7 +410,7 @@ int HapticsCommand(int argc, char** argv) {
       else if (a == "--amplitude") amplitude = std::stod(v);
       else if (a == "--duration") duration = std::stod(v);
       else if (a == "--pulses") pulses = std::stoi(v);
-      else if (a == "--capture") options.capturePath = v;
+      else if (a == "--capture" && !v.empty()) options.capturePath = v;
       else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     } catch (const std::exception&) { fprintf(stderr, "invalid value for %s\n", a.c_str()); return 2; }
   }
@@ -424,10 +429,10 @@ int HapticsCommand(int argc, char** argv) {
     std::this_thread::sleep_for(std::chrono::milliseconds(int((duration + .05) * 1000)));
     RunFor(.7);
   }
-  transport.Stop();
-  return 0;
+  return StopCapture(transport, options.capturePath);
 }
 
+// liblh session front end: one JSON line per device per sample tick, plus events.
 int SessionCommand(int argc, char** argv) {
   lh::SessionOptions options;
   const bool live = std::string(argv[2]) == "live";
@@ -487,15 +492,6 @@ int SessionCommand(int argc, char** argv) {
   }
   auto session = lh::Session::Create(options);
   // Before Start: a file replay processes samples as soon as it starts.
-  if (!options.settingsPath.empty()) {  // the covered-hold keys the driver reads from SteamVR's settings
-    const auto settings = lh::platform::ReadSettingsFile(options.settingsPath);
-    if (settings) {
-      const auto& j = *settings;
-      session->SetHoldCovered(j.value("holdCoveredTrackers", false), j.value("holdCoveredControllers", false),
-                              1e9,   // as the driver: held for as long as they're connected
-                              j.value("moveCoveredBody", j.value("moveCoveredLegs", false)), j.value("moveCoveredArms", false));
-    }
-  }
   session->SetBodyRoles(roles);
   session->SetBodyHeight(bodyHeight);
   std::string error;
@@ -598,7 +594,7 @@ int main(int argc, char** argv) {
   if (cmd == "haptics" && argc >= 3) return HapticsCommand(argc, argv);
   if (cmd == "configs" && argc >= 3) return ConfigsCommand(argc, argv);
   if (cmd == "stress") return StressCommand(argc, argv);
-  if (cmd == "capture" && argc >= 3) {
+  if (cmd == "capture" && argc >= 3 && *argv[2]) {
     StatsSink stats;
     lh::usb::UsbTransportOptions o;
     o.capturePath = argv[2];
@@ -611,9 +607,9 @@ int main(int argc, char** argv) {
       printf("ep%d %04x:%04x if%d kind=%d %s range g%d a%d config=%zuB\n", e.ep, e.vid, e.pid, e.iface, int(e.kind),
              e.serial.c_str(), e.gyroRange, e.accelRange, e.configJson.size());
     RunFor(argc >= 4 ? atof(argv[3]) : 0);
-    t.Stop();
+    const int result = StopCapture(t, o.capturePath);
     stats.Print();
-    return 0;
+    return result;
   }
   if (cmd == "inputs" && argc >= 3) {
     InputsSink sink;

@@ -362,6 +362,7 @@ class Dongle {
 
  private:
   struct Reply { int status = -1; std::array<uint8_t, 61> data{}; };
+  void CountFake();
   bool fake_ = false;                  // (testing) a stand-in: settings change its state only
   void Run();
   bool OpenControl();

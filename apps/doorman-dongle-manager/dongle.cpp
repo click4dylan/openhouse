@@ -951,6 +951,11 @@ void Dongle::RepeaterBankUpdate(int satId, std::function<std::vector<uint8_t>(in
 }
 
 void Dongle::SetRepeaterMode(bool on, Done done) {
+  if (fake_) {
+    { std::lock_guard lock(mutex_); state_.repeaterEnabled = on; }
+    if (done) done(true, on ? "Repeater mode on" : "Repeater mode off");
+    return;
+  }
   Queue([=, this] {
     const uint8_t a = on ? 1 : 0;
     Reply r;
@@ -1012,6 +1017,11 @@ void Dongle::SetTestFlags(uint8_t flags, Done done) {
 }
 
 void Dongle::SetRepeaters(uint8_t mask, bool save, Done done) {
+  if (fake_) {
+    { std::lock_guard lock(mutex_); state_.satMask = mask; }
+    if (done) done(true, mask ? "Repeater use on" : "Repeater use off");
+    return;
+  }
   Queue([=, this] {
     Reply r;
     const uint8_t a[2] = {mask, uint8_t(save ? 1 : 0)};
@@ -1106,6 +1116,17 @@ void Dongle::PollPairedList(double now) {
 }
 
 void Dongle::ForgetPaired(int index, Done done) {
+  if (fake_) {
+    {
+      std::lock_guard lock(mutex_);
+      for (const auto& p : state_.pairedList)
+        if (p.index == index && p.slot >= 0) state_.slots[size_t(p.slot)] = {};
+      std::erase_if(state_.pairedList, [&](const auto& p) { return p.index == index; });
+      CountFake();
+    }
+    if (done) done(true, TR("Unpaired"));
+    return;
+  }
   Queue([=, this] {
     const uint8_t a = uint8_t(index);
     Reply r;
@@ -1139,7 +1160,25 @@ void Dongle::RenamePaired(int index, std::string name, Done done) {
   });
 }
 
+// (testing) a stand-in's counts after an unpair. Called with mutex_ held.
+void Dongle::CountFake() {
+  state_.paired = state_.joined = 0;
+  for (const auto& s : state_.slots) { state_.paired += s.used; state_.joined += s.active; }
+  state_.kBytesPerSec = 2.1 * state_.joined;
+}
+
 void Dongle::Forget(int slot, Done done) {
+  if (fake_) {
+    {
+      std::lock_guard lock(mutex_);
+      for (int i = 0; i < kSlots; ++i)
+        if (slot < 0 || i == slot) state_.slots[size_t(i)] = {};
+      std::erase_if(state_.pairedList, [&](const auto& p) { return slot < 0 || p.slot == slot; });
+      CountFake();
+    }
+    if (done) done(true, slot < 0 ? TR("Every slot unpaired") : lh::i18n::Fmt(TR("Slot %d unpaired"), slot));
+    return;
+  }
   Queue([=, this] {
     const uint8_t a = slot < 0 ? 0xFF : uint8_t(slot);
     const bool ok = Command(kForget, &a, 1, nullptr);
@@ -1676,6 +1715,7 @@ DongleManager::DongleManager() {
       st.hubPort = k;
       st.pairList = true;
       st.pairMax = 16;
+      st.extras = st.haveRole = true;
       st.syncMode = plain ? 0 : k == 1 ? 1 : 2;
       st.syncRank = k - 1;
       // OPENHOUSE_DONGLE_FAKE_USB=compat|failsafe (testing): compatibility mode on, or the first radio in the USB fail-safe
@@ -1703,7 +1743,50 @@ DongleManager::DongleManager() {
         st.joined += sl.active;
       }
       st.kBytesPerSec = 2.1 * st.joined;
+      // OPENHOUSE_DONGLE_FAKE_REPEATERS=1 (testing, with a plain dongle): it's relaying through a repeater on this PC
+      // and a wireless one; next to it a repeater and a spare with devices still paired, and an empty spare.
+      const bool repeaters = plain && std::getenv("OPENHOUSE_DONGLE_FAKE_REPEATERS");
+      DongleState base = st;
+      if (repeaters) {
+        st.firmware = base.firmware = DONGLE_FW_VERSION;
+        st.netBase = 0x1F2E3D4C;
+        st.satMask = 3;
+        st.relaying = true;
+        st.autoMask = st.autoSeen = 2;
+        st.autoReps[1] = {"OHDG-FAKE005", 0, DONGLE_FW_VERSION, 2, -61, -58, 1};
+        st.relaySats[0] = {90, 86, 70, 20};
+        st.relaySats[1] = {60, 55, 38, 30};
+        for (int i = 0; i < 6; ++i) {
+          if (!st.slots[i].active) continue;
+          st.slots[i].pollsPerSec = 250;
+          st.relayRelayedPerSec[i] = 8 + 6 * i;
+          st.relayAcceptedPerSec[i] = 7 + 5 * i;
+          st.relaySatRssi[i] = -70 + 3 * i;
+        }
+      }
       dongles_.push_back(std::make_shared<Dongle>(std::move(st)));
+      for (int x = 2; repeaters && x <= 4; ++x) {
+        DongleState o = base;
+        o.serial = "OHDG-FAKE00" + std::to_string(x);
+        o.slots = {};
+        o.pairedList.clear();
+        o.paired = o.joined = 0;
+        o.kBytesPerSec = 0;
+        o.netBase = 0x1F2E3D4C + uint32_t(x);
+        for (int i = 0; i < (x == 2 ? 3 : x == 3 ? 1 : 0); ++i)   // paired, without a slot
+          o.pairedList.push_back({i, -1, false, "B1B2C3D4E5F6070" + std::to_string(i), "", 0x6A000029u});
+        if (x == 2) {
+          o.role = o.roleRunning = 1;
+          o.mainBase = 0x1F2E3D4C;
+          o.satSynced = true;
+          o.satState = 2;
+          o.satMainRssi = -55;
+          o.satCyclesPerSec = 250; o.satNeedsPerSec = 90; o.satSrepsPerSec = 86;
+          for (int i = 0; i < 6; ++i)
+            if (i != 1) { o.satHeardPerSec[i] = 240 - 5 * i; o.satHeardRssi[i] = -70 + 3 * i; }
+        }
+        dongles_.push_back(std::make_shared<Dongle>(std::move(o)));
+      }
     }
   }
 }
@@ -1721,6 +1804,7 @@ DongleManager::~DongleManager() {
 }
 
 void DongleManager::Scan() {
+  if (std::getenv("OPENHOUSE_DONGLE_FAKE_RECEIVER")) return;   // stand-ins only: a click must never reach a real dongle
   while (!stop_) {
     std::vector<Found> found;
     // Zero USB I/O on Windows (SetupAPI + CfgMgr32 via ListHid); sysfs on Linux.

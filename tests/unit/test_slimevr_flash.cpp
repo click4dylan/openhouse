@@ -304,6 +304,12 @@ TEST(NekoVrHubTest, PortFromTheReceiverHubOnly) {
   // a Tundra SW receiver on a Microchip USB2517
   EXPECT_EQ(ParseNekoVrHubPort("USB\\VID_0424&PID_2517\\6&c1a2e2f&0&3", "PCIROOT(0)#PCI(0801)#USBROOT(0)#USB(3)#USB(5)"), 5);
   EXPECT_EQ(ParseNekoVrHubPort("0424:2517", "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3.7"), 7);
+  // an early Tundra SW3 on a Microchip USB2513 (3-port, #382)
+  EXPECT_EQ(ParseNekoVrHubPort("USB\\VID_0424&PID_2513\\6&c1a2e2f&0&2", "PCIROOT(0)#PCI(0801)#USBROOT(0)#USB(3)#USB(2)"), 2);
+  EXPECT_EQ(ParseNekoVrHubPort("0424:2513", "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3.1"), 1);
+  // other Microchip hub chips are not receivers
+  EXPECT_EQ(ParseNekoVrHubPort("USB\\VID_0424&PID_2514\\6&c1a2e2f&0&2", "PCIROOT(0)#PCI(0801)#USBROOT(0)#USB(3)#USB(2)"), 0);
+  EXPECT_EQ(ParseNekoVrHubPort("0424:2514", "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3.1"), 0);
   EXPECT_EQ(ParseNekoVrHubPort("1a86:809e", "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2.1/1-2.1.6"), 6);
   EXPECT_EQ(ParseNekoVrHubPort("1a40:0201", "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2.3"), 3);
   // Any other parent: not a NekoVR radio.

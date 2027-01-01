@@ -120,13 +120,20 @@ board, firmware, how it hears the main, LED state), and the main drops it 12 s a
 Once a minute it moves to a main losing 10 points more than its own. None of this is saved to flash.
 Repeater mode off (0x31) stops all of it.
 
+On a charger (0x0064): a JOIN says whether its dongle is on a PC ([22] 0x20, `DML_JOIN_F_PC`, USB configured; an open
+app doesn't matter). A dongle no PC has configured since it got power can't pass data on, so while it hears such a JOIN
+(`pc_yield`, 15 s) it drops its devices and leaves their JREQs alone. A device that asks for 10 s (`PC_WAIT_MS`) with
+nobody taking it is taken anyway and kept 5 min before it's dropped again. Without a dongle on a PC around, or with
+older ones, nothing changes. A dongle with repeater mode off doesn't do it. Before, a repeater with old pairings took
+devices from the main and its PC never saw them.
+
 A repeater leaving its main (0x0035+: a dongle again, its role cleared, or repeater mode off) says so first: it
 listens on the join channel for up to 300 ms and answers the main's next JOIN with an SBYE
 `[0x09][its net base x4][main's net base x4][sat id | 0x80 if set by hand, else 0]`. The main drops it from its
 repeaters at once (a hand-set one from the mask it saves once idle) instead of asking an absent repeater.
 
 JOIN from 0x0032: 28 bytes. [21] worst device loss % as the main alone; [22] repeaters in use (bits 0-1),
-0x40 devices connected, 0x80 relaying now; [23] an auto repeater's id | 0x80 (0: none), [24..27] its net base.
+0x20 on a PC (0x0064), 0x40 devices connected, 0x80 relaying now; [23] an auto repeater's id | 0x80 (0: none), [24..27] its net base.
 Radios take any JOIN of at least 21 bytes.
 
 LED (link_led): relaying solid (green on RGB), attached and idle a slow 2 s pulse (orange), weak signal to
@@ -312,7 +319,7 @@ and `doorman_link.py`. Older two-interface firmware isn't supported.
 | 0x4B | testing switches (0x0052+) `[DML_TST_* bits, 0xFF reads]` -> `[switches][each slot's radio state, 0xFF unknown]`; RAM only. 0x01 link keys off (moot since 0x0053: keys are off by default), and from 0x0054 / radios 0x6A000038 three changes that are off by default (as in 1.0.5) turned back on: 0x02 16-bit preamble for the Index family, 0x04 radios top up answers, 0x08 channel drop at 4 points (default 8). Radios 0x6A000036+ / 0x0A000029+ take air 'q' `[bits & 0x07]` -> `'q' [state]`, RAM only. From 0x0058 (the DC/DC switch, experimental): 0x10, Index-family radios on the chip's DC/DC converter instead of its LDO (Valve's radios never turn it on; ~8 mA less on an Index controller, long-term effects unknown). Radios with it answer `'q' [state][the switches they take][hardware id u32, 0: not known yet]` (0x17 only on a board known to have the converter's inductors, by the hardware id its main MCU gives in feature 0x05: Index controllers 0x11xxxx09 and the VIVE Tracker 3.0 0x84020109; otherwise 0x07, as on HTC radios and after a crash boot); older ones `'q' [state]`, taken as 0x07. The dongle compares each radio's state with the switches that radio takes, and the reply adds `[each slot's switches taken, 0xFF unknown]` after the states (zeros there: a dongle without the DC/DC switch) |
 | 0x4C | converter per slot (0x0058+) `[slot][0 the 0x10 switch / 1 off / 2 on, 0xFF keeps]` or `[0xFF]` reads -> `[each slot's setting]`; status 2 for a bad slot or value. RAM only. The dongle sends each radio the switches with its slot's own converter setting, again at every rejoin or reboot of the radio. The setting moves with its device to another slot and is cleared when a device is forgotten or another device takes the slot. A radio's own change through air 'W' [6] is put back to the dongle's setting |
 | 0x4D | keep LED always on (0x0059+) `[0 auto-dim / 1 always on / 0xFF reads]` -> `[always_on]`. Off by default (60 s auto-dim when idle). On: disables the 60 s LED auto-dim. Kept in flash with the pairings (role page flags byte, `ROLE_F_LED_ALWAYS`) |
-| 0x4E | compatibility mode (0x005A+) `[0 off / 1 on / 0xFF reads]` -> `[stored][USB mode now: 0 full, 1 compatibility, 2 fail-safe][slots live][fail-safe reason: 0 none, 1 reset after being configured, 2 never configured]`. On: 4 slots and 2 USB interfaces (3 endpoints) for hubs shared by several radios; slots 5-10 keep their pairings but take no device. A change is stored (`ROLE_F_COMPAT`) and restarts the dongle. The fail-safe (interface 0 only) comes on by itself after the host tried 3 times within 2 min (a bus reset after being configured, or two without), only while a host sent a command in the last 5 min; it's in RAM and lasts until a restart |
+| 0x4E | compatibility mode (0x005A+) `[0 off / 1 on / 0xFF reads]` -> `[stored][USB mode now: 0 full, 1 compatibility, 2 fail-safe][slots live][fail-safe reason: 0 none, 1 reset soon after being configured, 2 never configured]`. On: 4 slots and 2 USB interfaces (3 endpoints) for hubs shared by several radios; slots 5-10 keep their pairings but take no device. A change is stored (`ROLE_F_COMPAT`) and restarts the dongle. The fail-safe (interface 0 only) comes on by itself after the host tried 3 times within 2 min (a bus reset less than 10 s after being configured, or two without; 10 s of being configured starts the count over, and before 0x0063 any reset after being configured counted), only while a host sent a command in the last 5 min; it's in RAM and lasts until a restart |
 | 0x4F | standby (0x005E+, below) `[slot][1 sleep / 2 wake / else reads]` -> `[0 off / 1 on / 2 standby][waking]`; status 2: nothing paired on that slot. `dongle.py standby SLOT [sleep\|wake]` |
 
 Pairing list (dongle 0x003B+): up to 64 devices paired, the 10 slots each bound to one. A device keeps its slot. A

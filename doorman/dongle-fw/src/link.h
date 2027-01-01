@@ -23,4 +23,5 @@ int  link_pairing(void);                         /* pairing open */
    command and hands the reply back with link_remote_reply, which goes to the main in a later SREP. */
 int  link_remote_take(uint8_t *in64);
 void link_remote_reply(const uint8_t *reply, int n);
+void link_set_pc(int mounted);                   /* a PC has it on USB now (main.c, every pass) */
 int  link_has_paired(void);                      /* devices paired to it, on or off, with a slot or not */

@@ -7,6 +7,7 @@
 //   OPENHOUSE_DONGLE_SNAPSHOT=FILE.ppm  (testing) the frame after ~3 s goes to FILE, then exit
 //   OPENHOUSE_DONGLE_FAKE_RECEIVER=N  (testing) a NekoVR receiver with N stand-in radios
 //   OPENHOUSE_DONGLE_PAGE=slots|radio|channels|firmware|about  (testing) the page shown first
+//   OPENHOUSE_DONGLE_FAKE_REPEATERS=1  (testing, with FAKE_RECEIVER=0) repeaters and spares next to it
 //   OPENHOUSE_DONGLE_FAKE_USB=compat|failsafe  (testing, with the fake receiver) compatibility mode, or the USB fail-safe
 //   --failsafe OHDG-...  started by the driver for a dongle in its USB fail-safe: that dongle picked (nothing when
 //                        the manager is open already: it shows the warning itself)

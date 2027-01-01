@@ -282,7 +282,6 @@ Ui::Ui() : driver_(lh::telemetry::kDefaultPort) {
           : p == "timing" ? Page::Timing : p == "repeater" ? Page::Repeater : p == "firmware" ? Page::Firmware
           : p == "testing" ? Page::Testing : p == "about" ? Page::About : Page::Overview;
   }
-  channelPolicy_ = lh::doorman_channels::LoadPolicyFromSettings();
 }
 
 Ui::~Ui() {
@@ -1203,7 +1202,7 @@ void Ui::Slots(const DongleState& d) {
     if (TintButton(off, kWarn, width)) Current()->PowerOffAll(Report(off));
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(d.paired == 0);
+    ImGui::BeginDisabled(d.paired == 0 && d.pairedList.empty());   // (a device without a slot too)
     if (TintButton(label, kBad, width)) ImGui::OpenPopup(TR("Unpair all?"));
     ImGui::EndDisabled();
   }
@@ -1397,13 +1396,14 @@ void Ui::ReceiverOverview(const std::vector<RadioView>& radios) {
         if (rv.state.joined) rv.dongle->PowerOffAll(Report(off));
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(paired == 0);
+    const bool any = std::any_of(radios.begin(), radios.end(), [](const auto& rv) { return rv.state.paired || !rv.state.pairedList.empty(); });
+    ImGui::BeginDisabled(!any);
     if (TintButton(label, kBad, width)) ImGui::OpenPopup(TR("Unpair all?"));
     ImGui::EndDisabled();
   }
   if (Confirm(TR("Unpair all?"), TR("Every device will need to be paired again")))
     for (const auto& rv : radios)
-      if (rv.state.paired) rv.dongle->Forget(-1, Report(TR("Unpair all")));
+      if (rv.state.paired || !rv.state.pairedList.empty()) rv.dongle->Forget(-1, Report(TR("Unpair all")));
   ImGui::Spacing();
   const float gap = ImGui::GetStyle().ItemSpacing.x;
   const float tw = (ImGui::GetContentRegionAvail().x - gap * 3) / 4;
@@ -1720,8 +1720,10 @@ uint16_t Ui::AllowedMaskFor(const std::string& serial) const {
 }
 
 void Ui::ApplyChannelPolicy(const std::string& note) {
+  if (!policyLoaded_) return;
   std::string err;
   if (!lh::doorman_channels::SavePolicyToSettings(channelPolicy_, &err)) {
+    policyLoaded_ = false;
     Toast(lh::i18n::Fmt(TR("Couldn't save settings.json: %s"), err.c_str()), true);
     return;
   }
@@ -1759,8 +1761,17 @@ void Ui::ApplyChannelPolicy(const std::string& note) {
 
 void Ui::Channels(const DongleState& d) {
   Title(TR("Channels"), lh::ui::Icon::Channels);
+  if (!policyLoaded_ && now_ >= nextPolicyRead_) {
+    if (auto policy = lh::doorman_channels::LoadPolicyFromSettings()) {
+      channelPolicy_ = std::move(*policy);
+      policyLoaded_ = true;
+    } else {
+      nextPolicyRead_ = now_ + 1;
+    }
+  }
+  if (!policyLoaded_) ImGui::TextColored(kWarn, "settings.json  %s", TR("Reading..."));
   const int minCh = (d.firmware > 0 && d.firmware < 0x0030) ? 8 : lh::doorman_channels::kMinHomeChannels;
-  const bool homeSupported = d.firmware == 0 || d.firmware >= 0x002F;
+  const bool canEditHome = policyLoaded_ && (d.firmware == 0 || d.firmware >= 0x002F);
   const bool tuningSupported = d.firmware >= 0x0034;
 
   const auto ruleIt = channelPolicy_.dongles.find(d.serial);
@@ -1808,7 +1819,7 @@ void Ui::Channels(const DongleState& d) {
 
   // Mode bar: Auto (global) vs Manual Blacklist / Whitelist
   {
-    ImGui::BeginDisabled(!homeSupported);
+    ImGui::BeginDisabled(!canEditHome);
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled(TR("Mode:"));
     ImGui::SameLine();
@@ -1844,7 +1855,7 @@ void Ui::Channels(const DongleState& d) {
       }
     }
     ImGui::EndDisabled();
-    if (!homeSupported) {
+    if (policyLoaded_ && !canEditHome) {
       ImGui::TextColored(kWarn, TR("Firmware 0x%04X can't restrict channels: update it"), d.firmware);
     }
   }
@@ -1873,7 +1884,7 @@ void Ui::Channels(const DongleState& d) {
       ImGui::SetCursorScreenPos(ImVec2(p.x + k * bw, p.y));
       char btnId[24];
       std::snprintf(btnId, sizeof btnId, "##hop_%d", k);
-      const bool clicked = ImGui::InvisibleButton(btnId, ImVec2(bw, h)) && homeSupported;
+      const bool clicked = ImGui::InvisibleButton(btnId, ImVec2(bw, h)) && canEditHome;
       const bool hovered = ImGui::IsItemHovered();
       if (hovered) dl->AddRectFilled(ImVec2(p.x + k * bw + 1, p.y + 1), ImVec2(p.x + (k + 1) * bw - 1, p.y + h - 1),
                                      U32(kInfo, 0.10f), 3);
@@ -1934,7 +1945,7 @@ void Ui::Channels(const DongleState& d) {
           tip += lh::i18n::Fmt(TR("\nDongle RF: %s (peak %d dBm, avg %d dBm, busy %d%%)"),
                                gradeWord(rf.grade), rf.peakDbm, rf.avgDbm, rf.busyPct);
         }
-        if (homeSupported) tip += allowed ? TR("\nClick to block") : TR("\nClick to allow");
+        if (canEditHome) tip += allowed ? TR("\nClick to block") : TR("\nClick to allow");
         ImGui::SetTooltip("%s", tip.c_str());
       }
 
@@ -1965,7 +1976,7 @@ void Ui::Channels(const DongleState& d) {
   if (d.hopLossSamples > 0) {
     ImGui::SameLine();
     if (ImGui::SmallButton(TR("Reset stats"))) Current()->ResetChannelStats();
-    if (homeSupported) {
+    if (canEditHome) {
       ImGui::SameLine();
       if (ImGui::SmallButton(TR("Block high-loss"))) {
         const float cut = float(std::max<int>(4, channelPolicy_.tuning.badPct));
@@ -2086,7 +2097,7 @@ void Ui::Channels(const DongleState& d) {
         if (right - ImGui::GetItemRectMax().x >= width + ImGui::GetStyle().ItemSpacing.x) ImGui::SameLine();
       };
       bool haveAction = false;
-      if (homeSupported) {
+      if (canEditHome) {
         const char* label = TR("Auto-block recommended");
         if (TintButton(label, kBad, FitWidth(ImGui::GetFontSize() * 15.f, {label}))) {
           const uint16_t next =
@@ -2229,7 +2240,7 @@ void Ui::Channels(const DongleState& d) {
             ImGui::TextColored(gradeColor(s.grade), "%s", verdict);
           }
           ImGui::TableNextColumn();
-          ImGui::BeginDisabled(!homeSupported);
+          ImGui::BeginDisabled(!canEditHome);
           if (ImGui::SmallButton(allowed ? TR("Block") : TR("Allow"))) {
             const uint16_t next = allowed ? uint16_t(allowedMask & ~(1u << k)) : uint16_t(allowedMask | (1u << k));
             char note[256];
@@ -2247,6 +2258,7 @@ void Ui::Channels(const DongleState& d) {
 
   // Four-way split (driver side, saved in settings.json): for receivers with 4+ radios side by side.
   ImGui::Spacing();
+  ImGui::BeginDisabled(!policyLoaded_);
   ImGui::SeparatorText(TR("Several dongles side by side"));
   if (ImGui::Checkbox(TR("Split channels four ways (4 channels each instead of 3 shared blocks)"), &channelPolicy_.fourWaySplit))
     ApplyChannelPolicy(channelPolicy_.fourWaySplit ? TR("Four-way channel split on") : TR("Three-way channel split restored"));
@@ -2342,6 +2354,8 @@ void Ui::Channels(const DongleState& d) {
     ImGui::EndDisabled();
   }
 
+  ImGui::EndDisabled();
+
   // Low latency (fw 0x0051+): on, with answers being lost the radios drop late frames
   // instead of resending a backlog, and never send big answers.
   if (d.haveLatency) {
@@ -2370,7 +2384,7 @@ void Ui::Channels(const DongleState& d) {
     ImGui::SameLine();
   if (BigButton(deepScanLabel, deepScanWidth)) Current()->Scan(Report(TR("Deep RF scan")), 12);
   ImGui::EndDisabled();
-  if (haveRf && homeSupported) {
+  if (haveRf && canEditHome) {
     const char* autoPickLabel = TR("Auto-pick cleanest");
     const float autoPickWidth = FitWidth(ImGui::GetFontSize() * 12.f, {autoPickLabel});
     if (ImGui::GetContentRegionMax().x - (ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x) >=
@@ -3188,6 +3202,7 @@ void Ui::Repeater(const DongleState& d) {
     WaitRow(now_);
     return;
   }
+  RepeaterPaired(d);
   switch (RoleOf(d)) {
     case Role::Repeater: RepeaterSelf(d); break;
     case Role::Spare: RepeaterSpare(d); break;
@@ -3704,6 +3719,23 @@ void Ui::RepeaterMain(const DongleState& d) {
       ImGui::Dummy(ImVec2(W, fh));
     }
   }
+}
+
+// The devices paired to this dongle: one meant as a repeater takes them from the main while they're paired to both.
+void Ui::RepeaterPaired(const DongleState& d) {
+  const int n = std::max(d.paired, int(d.pairedList.size()));
+  if (const auto dongle = Current()) dongle->WantPairedList();
+  if (n) {
+    const char* label = TR("Unpair all");
+    ImGui::Spacing();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(lh::i18n::Fmt(TRN("%d device paired", "%d devices paired", n), n).c_str());
+    ImGui::SameLine();
+    if (TintButton(label, kBad, FitWidth(ImGui::GetFontSize() * 8, {label}))) ImGui::OpenPopup(TR("Unpair all?"));
+  }
+  if (Confirm(TR("Unpair all?"), RoleOf(d) == Role::Main ? TR("Every device will need to be paired again")
+                                                        : TR("Devices connected to this repeater will be unpaired. Are you sure?")))
+    if (const auto dongle = Current()) dongle->Forget(-1, Report(TR("Unpair all")));
 }
 
 // A dongle with nothing connected: it becomes a repeater by itself near a dongle that has devices.

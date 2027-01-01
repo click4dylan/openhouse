@@ -223,6 +223,16 @@ back" / "mainboard up after N ms"). Without the adapter nothing changes. Checked
 Pro Eye with the wireless adapter (2026-12-10); other headsets on the adapter aren't
 covered (their mainboard PID would make them wait the full 5 s).
 
+## Somnium VR1
+
+Somnium's own SteamVR driver loads `drivers/lighthouse`'s DLL itself (ours, once installed), hands it a
+wrapped host and makes the headset (`VRG-...`) out of the VR1's lighthouse device. The device's config doesn't
+say `hmd`, so it was a tracker here, and our tracker properties (serial, `vive_tracker`, render model, no
+display) ended up on the headset: its displays stayed off.
+Now `RoleFromConfig` makes it an `Hmd` (model `VR-1` with `firmware_config.mode` `hmd`), so the stock driver is
+loaded for it as for any headset. `StockHmd::Host` passes an allowed headset on with the class the stock driver
+gave it, and only its pose is ours. From two logs of a VR1 owner; not confirmed on hardware yet.
+
 ## Identify and hardware power-off
 
 SteamVR's legacy `TriggerHapticPulse`/Identify requests and modern vibration actions

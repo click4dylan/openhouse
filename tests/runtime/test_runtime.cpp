@@ -11,6 +11,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <memory>
 #include <map>
 #include "platform/platform.hpp"
@@ -38,6 +39,7 @@
 #include "runtime/model_scale.hpp"
 #include "runtime/room_map.hpp"
 #include "runtime/room_solver.hpp"
+#include "runtime/session_test.hpp"
 #include "runtime/sob_channels.hpp"
 #include "tracking/lighthouse_model.hpp"
 #ifdef LH_TEST_USB
@@ -268,6 +270,13 @@ TEST(DeviceRole, ComesFromDeviceClassOnly) {
   // Physically a Vive wand, configured as a tracker.
   EXPECT_EQ(RoleFromConfig(R"({"device_class":"generic_tracker","render_model":"vr_controller_vive_1_5"})"),
             DeviceRole::Tracker);
+  // A Somnium VR1 is a headset whatever its class says; the mode alone isn't enough.
+  EXPECT_EQ(RoleFromConfig(R"({"device_class":"controller","model_number":"VR-1","firmware_config":{"mode":"hmd"}})"),
+            DeviceRole::Hmd);
+  EXPECT_EQ(RoleFromConfig(R"({"device_class":"generic_tracker","model_number":"VR-1","firmware_config":{"mode":"controller"}})"),
+            DeviceRole::Tracker);
+  EXPECT_EQ(RoleFromConfig(R"({"device_class":"generic_tracker","model_number":"Other","firmware_config":{"mode":"hmd"}})"),
+            DeviceRole::Tracker);
   // Vive wands (1.0 and the 2.0 Pro) are controllers; other controllers stay trackers.
   EXPECT_EQ(RoleFromConfig(R"({"device_class":"controller","model_number":"Vive. Controller MV"})"), DeviceRole::Controller);
   EXPECT_EQ(RoleFromConfig(R"({"device_class":"controller","model_number":"VIVE Controller Pro MV"})"),
@@ -463,6 +472,19 @@ TEST(ModelScale, AppliesTheMatchingReference) {
 
   std::vector<ScaleReference> none;
   EXPECT_FALSE(lh::runtime::ParseScaleReferences("[1, 2]", &none, &error));
+}
+
+TEST(ModelScale, FirstMatchingReferenceInFileWins) {
+  std::vector<ScaleReference> refs;
+  std::string error;
+  ASSERT_TRUE(ParseScaleReferences(R"({
+    "Z": {"scale": 1.01, "modelPoints": [[0.1, 0, 0]]},
+    "A": {"scale": 1.02, "modelPoints": [[0.1, 0, 0]]}})", &refs, &error)) << error;
+  std::vector<std::array<double, 3>> points = {{0.1, 0, 0}};
+  auto match = ApplyScaleReference(refs, &points);
+  ASSERT_NE(match.reference, nullptr);
+  EXPECT_EQ(match.reference->name, "Z");
+  EXPECT_DOUBLE_EQ(points[0][0], 0.101);
 }
 
 TEST(IndexInput, DecodesButtonsAxesAndExtendedRecord) {
@@ -733,6 +755,64 @@ TEST(RoomMap, KeepsA2StationsChannelAcrossARestart) {
   ASSERT_TRUE(restarted.Load(path));
   ASSERT_TRUE(restarted.KnownConfigs().count(7));
   EXPECT_EQ(restarted.KnownConfigs().at(7).second.sobChannel, 4);
+}
+
+TEST(RoomMap, FixedPosesCannotConfirmAPlacement) {
+  RoomMap room;
+  room.OnBaseSeen(Config(1), {});
+  ASSERT_TRUE(room.EstablishOrigin(1, {0., 0.}, 1e-6));
+  room.OnBaseSeen(Config(2), {});
+  const auto peer = Pose(0, 0, -3, 0);
+  room.ApplySolved(2, peer, 1e-6, 1e-7, 150, 1e-4);
+  ASSERT_EQ(room.OriginGauge(), 2u);
+  const auto observations = room.Base(2)->observations;
+  room.ApplySolved(2, peer, 0, 0, 150, 1e-4);
+  EXPECT_EQ(room.Base(2)->observations, observations);
+
+  room.Bump(1, "synthetic movement");
+  ASSERT_TRUE(room.OriginRelearning());
+  const auto epoch = room.OriginEpoch();
+  for (double variance : {0., -1., double(NAN)}) {
+    room.ApplyOriginSolved(room.Base(1)->worldFromBase, variance, 80);
+    EXPECT_TRUE(room.OriginRelearning());
+    EXPECT_EQ(room.OriginEpoch(), epoch);
+  }
+  room.ApplyOriginSolved(Pose(.08, 0, 0, 2), 1e-6, 80);
+  EXPECT_FALSE(room.OriginRelearning());
+  EXPECT_EQ(room.OriginEpoch(), epoch + 1);
+}
+
+TEST(SessionRoom, OriginReplacementRequiresMeasuredCovariance) {
+  auto session = Session::Create();
+  auto& room = SessionRoomTestAccess::Map(*session);
+  room.OnBaseSeen(Config(1), {});
+  ASSERT_TRUE(room.EstablishOrigin(1, {0., 0.}, 1e-6));
+  room.OnBaseSeen(Config(2), {});
+  room.ApplySolved(2, Pose(0, 0, -3, 0), 1e-6, 1e-7, 150, 1e-4);
+  ASSERT_EQ(room.OriginGauge(), 2u);
+  room.Bump(1, "synthetic movement");
+  ASSERT_TRUE(room.OriginRelearning());
+  const auto epoch = room.OriginEpoch();
+  const auto before = room.Base(1)->worldFromBase;
+
+  RoomSolveOutput out;
+  out.ok = true;
+  auto& origin = out.bases[1];
+  origin.keyframes = origin.fresh = 80;
+  origin.worldFromBase = Pose(.08, 0, 0, 2);
+  // The positive fallback can pass the variance threshold even when covariance failed.
+  origin.positionVariance = origin.rotationVariance = .0008;
+  SessionRoomTestAccess::Apply(*session, out);
+  EXPECT_TRUE(room.OriginRelearning());
+  EXPECT_EQ(room.OriginEpoch(), epoch);
+  EXPECT_TRUE(room.Base(1)->worldFromBase.isApprox(before));
+
+  origin.covarianceValid = true;
+  SessionRoomTestAccess::Apply(*session, out);
+  EXPECT_FALSE(room.OriginRelearning());
+  EXPECT_TRUE(room.Base(1)->worldFromBase.isApprox(origin.worldFromBase));
+  SessionRoomTestAccess::Apply(*session, out);
+  EXPECT_EQ(room.OriginEpoch(), epoch + 1);
 }
 
 TEST(RoomMap, LearnsRefinesAndRelearnsBases) {
@@ -4487,6 +4567,228 @@ namespace {
 using namespace lh;
 using namespace lh::runtime;
 
+class RoomSubmission : public testing::Test {
+ protected:
+  std::unique_ptr<Session> session = Session::Create();
+  RoomMap& room = SessionRoomTestAccess::Map(*session);
+  KeyframeStore& store = SessionRoomTestAccess::Store(*session);
+
+  void SetUp() override {
+    room.OnBaseSeen(Config(1), {});
+    ASSERT_TRUE(room.EstablishOrigin(1, {0., 0.}, 1e-6));
+    for (uint32_t base : {2u, 3u}) {
+      room.OnBaseSeen(Config(base), {});
+      room.ApplySolved(base, Pose(base, 0, -3, 0), 1e-6, 1e-7, 99, 1e-4);
+    }
+  }
+
+  void Add(uint32_t primary, uint32_t other) {
+    auto view = std::make_shared<Keyframe>();
+    view->primary = primary;
+    view->samples[other] = {};
+    ASSERT_TRUE(store.Add(view, std::nullopt));
+  }
+};
+
+TEST_F(RoomSubmission, BumpBeforeSubmissionDropsStaleViewsBeforeCheckingForWork) {
+  Add(1, 2);
+  Add(1, 3);
+  ASSERT_EQ(store.TakeInput().fresh, 2);
+  Add(3, 1);
+  ASSERT_TRUE(SessionRoomTestAccess::Due(*session));
+  room.Bump(3, "after waking solver");
+  EXPECT_FALSE(SessionRoomTestAccess::Due(*session));
+  EXPECT_EQ(store.Size(), 1u);
+
+  Add(1, 3);
+  Add(1, 2);
+  room.Bump(3, "moved again while relearning");
+  ASSERT_TRUE(SessionRoomTestAccess::Due(*session));
+  const auto input = store.TakeInput();
+  ASSERT_EQ(input.keyframes.size(), 2u);
+  EXPECT_EQ(input.fresh, 1);
+  for (const auto& view : input.keyframes) EXPECT_TRUE(view->samples.contains(2));
+}
+
+TEST_F(RoomSubmission, DiscardingViewsDuringAFitInvalidatesItsSnapshot) {
+  Add(1, 2);
+  const auto before = room.Bumps();
+  ASSERT_EQ(store.TakeInput().fresh, 1);
+  for (uint32_t base : {1u, 2u}) room.OnBaseLight(base, "dev");
+  for (int i = 0; i < 10; ++i) room.Observe("dev", 1, 2, Pose(4, 0, -3, 0).inverse(), 1e-5, 1e-6, i);
+  EXPECT_FALSE(SessionRoomTestAccess::Due(*session));
+  EXPECT_EQ(store.Size(), 0u);
+  EXPECT_NE(room.Bumps(), before);
+}
+
+TEST_F(RoomSubmission, MovementDuringApplicationRetriesOnlyUnusedPeerCredit) {
+  room.ApplySolved(3, room.Base(3)->worldFromBase, 1e-6, 1e-7, 99, 1e-4, 1);
+  ASSERT_TRUE(RoomMap::Locked(*room.Base(3)));
+  RoomSolveOutput out;
+  out.ok = true;
+  auto& moved = out.bases[3];
+  moved.worldFromBase = Pose(3, 0, -3, 5);
+  moved.devices = moved.supportingDevices = 2;
+  moved.keyframes = 40;
+  moved.fresh = 1;
+  auto& peer = out.bases[2];
+  peer.worldFromBase = room.Base(2)->worldFromBase;
+  peer.keyframes = 40;
+  peer.positionVariance = peer.rotationVariance = 1e-6;
+  Add(1, 2);
+  store.TakeInput();
+  for (int vote = 1; vote <= 3; ++vote) {
+    Add(1, 3);
+    if (vote == 3) {
+      Add(1, 2);
+      peer.fresh = 1;
+    }
+    store.TakeInput();
+    SessionRoomTestAccess::Apply(*session, out);
+  }
+  ASSERT_TRUE(room.Base(3)->relearn);
+  EXPECT_EQ(room.Base(2)->observations, 99);
+  ASSERT_TRUE(SessionRoomTestAccess::Due(*session));
+  const auto retry = store.TakeInput();
+  ASSERT_EQ(retry.keyframes.size(), 2u);
+  EXPECT_EQ(retry.fresh, 1);
+  out.bases.erase(3);
+  SessionRoomTestAccess::Apply(*session, out);
+  EXPECT_EQ(room.Base(2)->observations, 100);
+  EXPECT_FALSE(store.HasFresh());
+}
+
+TEST_F(RoomSubmission, RetriedViewVotesForMovementOnlyOnce) {
+  RoomSolveOutput out;
+  out.ok = true;
+  for (uint32_t base : {2u, 3u, 4u}) {
+    room.OnBaseSeen(Config(base), {});
+    room.ApplySolved(base, Pose(base, 0, -3, 0), 1e-6, 1e-7, 150, 1e-4, 1);
+    ASSERT_TRUE(RoomMap::Locked(*room.Base(base)));
+    auto& b = out.bases[base];
+    b.worldFromBase = Pose(base, 0, -3, base == 4 ? 0 : 5);  // One steady witness rules out a moved origin.
+    b.keyframes = 40;
+    b.devices = b.supportingDevices = 2;
+  }
+  out.bases[3].fresh = 1;
+  for (int vote = 1; vote <= 3; ++vote) {
+    Add(1, 3);
+    if (vote > 1) {
+      Add(1, 2);
+      out.bases[2].fresh = 1;
+    }
+    store.TakeInput();
+    SessionRoomTestAccess::Apply(*session, out);
+  }
+  ASSERT_TRUE(room.Base(3)->relearn);
+  out.bases.erase(3);
+  ASSERT_EQ(store.TakeInput().fresh, 1);
+  SessionRoomTestAccess::Apply(*session, out);
+  ASSERT_TRUE(RoomMap::Locked(*room.Base(2)));
+  Add(1, 2);
+  ASSERT_EQ(store.TakeInput().fresh, 1);
+  SessionRoomTestAccess::Apply(*session, out);
+  EXPECT_TRUE(room.Base(2)->relearn);
+}
+
+TEST_F(RoomSubmission, MovedOriginDiscardsOnlyViewsUsingTheOrigin) {
+  Add(1, 2);
+  Add(2, 3);
+  store.TakeInput();
+  RoomSolveOutput out;
+  out.ok = true;
+  for (uint32_t base : {2u, 3u}) {
+    auto& moved = out.bases[base];
+    moved.worldFromBase = Pose(base, 0, -3, 5);
+    moved.keyframes = 40;
+    moved.fresh = 1;
+  }
+  SessionRoomTestAccess::Apply(*session, out);
+  ASSERT_TRUE(room.OriginRelearning());
+  ASSERT_TRUE(SessionRoomTestAccess::Due(*session));
+  const auto retry = store.TakeInput();
+  ASSERT_EQ(retry.keyframes.size(), 1u);
+  EXPECT_EQ(retry.keyframes.front()->primary, 2u);
+  EXPECT_EQ(retry.fresh, 1);
+}
+
+TEST(SessionRoom, BumpDuringSolveRetriesOnlySurvivingSubmissions) {
+  RoomMap room;
+  room.OnBaseSeen(Config(1), {});
+  ASSERT_TRUE(room.EstablishOrigin(1, {0., 0.}, 1e-6));
+  for (uint32_t base : {2u, 3u}) {
+    room.OnBaseSeen(Config(base), {});
+    room.ApplySolved(base, Pose(base, 0, -3, 0), 1e-6, 1e-7, 150, 1e-4);
+  }
+  KeyframeStore store;
+  auto add = [&](uint32_t other) {
+    auto view = std::make_shared<Keyframe>();
+    view->primary = 1;
+    view->samples[other] = {};
+    EXPECT_TRUE(store.Add(view, std::nullopt));
+    return view;
+  };
+  const auto old = add(2);
+  EXPECT_EQ(store.TakeInput().fresh, 1);
+  const auto good = add(2);
+  add(3);
+  const auto bumps = room.Bumps();
+  const auto input = store.TakeInput();
+  ASSERT_EQ(input.fresh, 2);
+  room.Bump(3, "station turned during solve");
+  EXPECT_FALSE(AcceptRoomSolve(room, store, bumps));
+  ASSERT_TRUE(store.HasFresh());
+  const auto retry = store.TakeInput();
+  ASSERT_EQ(retry.keyframes.size(), 2u);
+  EXPECT_EQ(retry.keyframes.front(), old);
+  EXPECT_EQ(retry.keyframes.back(), good);
+  EXPECT_EQ(retry.fresh, 1);
+  EXPECT_TRUE(AcceptRoomSolve(room, store, room.Bumps()));
+  EXPECT_FALSE(store.HasFresh());
+
+  add(2);
+  const auto before = room.Bumps();
+  EXPECT_EQ(store.TakeInput().fresh, 1);
+  room.Bump(2, "all views affected");
+  EXPECT_FALSE(AcceptRoomSolve(room, store, before));
+  EXPECT_FALSE(store.HasFresh());
+  EXPECT_EQ(store.Size(), 0u);
+}
+
+TEST(KeyframeStore, DroppingAStationNeverMakesAnOldViewFresh) {
+  KeyframeStore store(3);
+  auto add = [&](uint32_t primary, uint32_t other) {
+    auto view = std::make_shared<Keyframe>();
+    view->primary = primary;
+    view->samples[other] = {};
+    EXPECT_TRUE(store.Add(view, std::nullopt));
+    return view;
+  };
+  const auto old = add(1, 2);
+  EXPECT_EQ(store.TakeInput().fresh, 1);
+  add(1, 3);
+  store.DropBase(3);  // relearn a station seen by the new view
+  EXPECT_FALSE(store.HasFresh());
+  EXPECT_EQ(store.TakeInput().fresh, 0);
+
+  add(3, 1);
+  const auto kept = add(2, 1);
+  store.DropBase(3);  // conflict on a primary
+  ASSERT_TRUE(store.HasFresh());
+  const auto input = store.TakeInput();
+  ASSERT_EQ(input.keyframes.size(), 2u);
+  EXPECT_EQ(input.keyframes.front(), old);
+  EXPECT_EQ(input.keyframes.back(), kept);
+  EXPECT_EQ(input.fresh, 1);
+
+  for (int i = 0; i < 4; ++i) add(1, 2);
+  EXPECT_EQ(store.TakeInput().fresh, 3);
+  add(2, 3);
+  store.Clear();
+  EXPECT_FALSE(store.HasFresh());
+  EXPECT_EQ(store.TakeInput().fresh, 0);
+}
+
 // Simulated room: exact LH1 angles for a real Knuckles model at known poses.
 TEST(RoomSolver, RecoversPerturbedBaseFromSimulatedSweeps) {
   const auto config = ReadFile(kCapture + "/device-configs/device-1.json");
@@ -4555,7 +4857,17 @@ TEST(RoomSolver, RecoversPerturbedBaseFromSimulatedSweeps) {
   EXPECT_LT((solved.translation() - worldFromB.translation()).norm(), 0.002) << out.summary;
   EXPECT_LT(Eigen::AngleAxisd(solved.rotation().transpose() * worldFromB.rotation()).angle(), 0.0005);
   EXPECT_LT(out.rms, 1e-4);
-  EXPECT_GT(out.bases.at(2).positionVariance, 0);
+  const auto& ref = out.bases.at(2);
+  EXPECT_EQ(ref.checkedDevices, 1);
+  EXPECT_EQ(ref.supportingDevices, 1);
+  // The fallback is 1e-4 even before inflation. This room constrains both
+  // quantities tightly enough to detect a missing covariance calculation.
+  EXPECT_GT(ref.positionVariance, 0);
+  EXPECT_GT(ref.rotationVariance, 0);
+  EXPECT_LT(ref.positionVariance, 1e-4);
+  EXPECT_LT(ref.rotationVariance, 1e-4);
+  EXPECT_TRUE(out.bases.at(2).covarianceValid);
+  EXPECT_FALSE(out.bases.at(1).covarianceValid);
   // The origin never moves.
   EXPECT_TRUE(out.bases.at(1).worldFromBase.isApprox(worldFromA));
   EXPECT_EQ(out.bases.at(2).linkedDevices, 1);
@@ -4630,6 +4942,28 @@ TEST(RoomSolver, RecoversPerturbedBaseFromSimulatedSweeps) {
   const auto outFar = SolveRoom(behind);
   ASSERT_TRUE(outFar.ok) << outFar.summary;
   EXPECT_TRUE(outFar.bases.contains(3));
+
+  // Give one extra keyframe contradictory hits at the same sensor. Its
+  // rejected observations must not make the final base look more certain.
+  auto bad = std::make_shared<Keyframe>(*in.keyframes.front());
+  for (auto& [base, samples] : bad->samples) {
+    const auto original = samples;
+    for (auto& hit : samples) hit.sample.angle += 0.02;
+    for (auto hit : original) {
+      hit.sample.angle -= 0.02;
+      samples.push_back(hit);
+    }
+  }
+  in.keyframes.push_back(bad);
+  const auto retry = SolveRoom(in);
+  ASSERT_TRUE(retry.ok) << retry.summary;
+  ASSERT_EQ(retry.keyframesRejected, out.keyframesRejected + 1);
+  ASSERT_EQ(retry.observations, out.observations);
+  const auto& after = retry.bases.at(2);
+  EXPECT_EQ(after.checkedDevices, ref.checkedDevices);
+  EXPECT_EQ(after.supportingDevices, ref.supportingDevices);
+  EXPECT_NEAR(after.positionVariance, ref.positionVariance, ref.positionVariance * 1e-3);
+  EXPECT_NEAR(after.rotationVariance, ref.rotationVariance, ref.rotationVariance * 1e-3);
 }
 
 TEST(RoomSolver, BasesBehindOneBeingRelearnedAreNotTied) {
@@ -4939,16 +5273,22 @@ TEST(DeviceSettings, WaitsForBaselineBeforeExposingReplayedDevices) {
     return e.text.find(options.settingsPath) != std::string::npos;
   }), 1);
   EXPECT_TRUE(session->Snapshot().devices.empty());
-  { std::ofstream(path) << R"({"controllers":{"left":"LHR-69965007"},"disabledDevices":["LHR-002169E6"]})"; }
+  auto* input = dynamic_cast<IInputSink*>(session.get());
+  ASSERT_NE(input, nullptr);
+  EXPECT_EQ(input->CoveredHoldSeconds(), 0);
+  { std::ofstream(path) << R"({"controllers":{"left":"LHR-69965007"},"disabledDevices":["LHR-002169E6"],
+                                "mixedLight":1,"holdCoveredTrackers":true,"holdCoveredExcept":["LHR-002169E6"]})"; }
   bool left = false, tracker = false;
   for (int i = 0; i < 100 && !(left && tracker); ++i) {
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     for (const auto& d : session->Snapshot().devices) {
       if (d.info.serial == "LHR-69965007") left = !d.info.enabled && d.info.controllerRole == "left_hand";
-      if (d.info.serial == "LHR-002169E6") tracker = !d.info.enabled;
+      if (d.info.serial == "LHR-002169E6") tracker = !d.info.enabled && !d.info.holdCovered;
     }
   }
   EXPECT_TRUE(left && tracker);
+  EXPECT_FALSE(session->MixedLight().enabled);
+  EXPECT_EQ(input->CoveredHoldSeconds(), 1e9);
   session->Stop();
   std::filesystem::remove(path);
 }
@@ -4986,6 +5326,49 @@ TEST(RawCapture, LaterRecordingReplaysOnlyCurrentEndpoints) {
 }
 #endif
 
+TEST(DeviceSettings, DriverEditsInvalidateAnInFlightSettingsRead) {
+  using namespace std::chrono_literals;
+  SessionOptions options;
+  options.replayPath = TestCapture("lh2-five-devices/input.lhraw");
+  if (!std::filesystem::exists(options.replayPath)) GTEST_SKIP();
+  options.replayRealtime = true;
+  options.replayTo = 0.15;
+  options.settingsPath = (std::filesystem::temp_directory_path() / ("lh-driver-" + std::to_string(lh::platform::ProcessId()))).string();
+  const std::string id = "LHR-002169E6";
+  std::promise<void> reading, resume;
+  int reads = 0;
+  auto session = DriverSession::Create(options, [&](const auto&) -> std::optional<nlohmann::json> {
+    if (++reads == 1) return {};  // Retry on the replay thread.
+    if (reads == 2) {
+      reading.set_value();
+      resume.get_future().wait();
+      return nlohmann::json{{"disabledDevices", {id}}, {"disableImuDevices", {id}}, {"holdCoveredExcept", {id}}};
+    }
+    return nlohmann::json::object();  // Updated driver cache.
+  });
+  ASSERT_TRUE(session->Start());
+  EXPECT_EQ(reading.get_future().wait_for(3s), std::future_status::ready);
+  // The driver has committed the edits, even though they match the current defaults.
+  auto edit = std::async(std::launch::async, [&] {
+    session->SetDeviceEnabled(id, true);
+    session->SetDeviceImuDisabled(id, false);
+    session->SetDeviceHoldCovered(id, true);
+    return session->Snapshot().devices.empty();
+  });
+  EXPECT_EQ(edit.wait_for(3s), std::future_status::ready);
+  resume.set_value();
+  EXPECT_TRUE(edit.get());
+  for (int i = 0; i < 500 && !session->Finished(); ++i) std::this_thread::sleep_for(10ms);
+  session->Stop();
+  EXPECT_EQ(reads, 3);
+  const auto devices = session->Snapshot().devices;
+  const auto tracker = std::find_if(devices.begin(), devices.end(), [&](const auto& d) { return d.info.serial == id; });
+  ASSERT_NE(tracker, devices.end());
+  EXPECT_TRUE(tracker->info.enabled);
+  EXPECT_FALSE(tracker->info.imuDisabled);
+  EXPECT_TRUE(tracker->info.holdCovered);
+}
+
 TEST(DeviceSettings, AttachmentsMergeWithPreinitRegardlessOfBaselineTiming) {
   SessionOptions options;
   options.replayPath = TestCapture("lh2-five-devices/input.lhraw");
@@ -5000,6 +5383,10 @@ TEST(DeviceSettings, AttachmentsMergeWithPreinitRegardlessOfBaselineTiming) {
   live["model_number"] = "live";
   for (const auto* id : {"LHR-EMPTY", "LHR-LIVE", "LHR-LATE", "LHR-SAVED", "LHR-BAD"})
     std::ofstream(root / "preinit" / (std::string(id) + ".json")) << saved;
+  // The first file's missing-serial warning marks the start of preinit after reading settings.
+  // Pad the next file so the edit can overlap parsing.
+  std::ofstream(root / "preinit/0.json") << "{}";
+  std::ofstream(root / "preinit/1.json") << std::string(1 << 20, ' ') << "{}";
   { std::ofstream(options.settingsPath) << "{"; }
   auto session = Session::Create(options);
   auto* sink = dynamic_cast<IInputSink*>(session.get());
@@ -5009,13 +5396,28 @@ TEST(DeviceSettings, AttachmentsMergeWithPreinitRegardlessOfBaselineTiming) {
   sink->OnDeviceAttached("LHR-EMPTY", "");
   sink->OnDeviceAttached("LHR-LIVE", live.dump());
   sink->OnDeviceAttached("LHR-BAD", "{");
-  { std::ofstream(options.settingsPath) << "{}"; }
+  std::ofstream(options.settingsPath) << R"({"disabledDevices":["LHR-SAVED"],"disableImuDevices":["LHR-SAVED"],
+                                            "holdCoveredExcept":["LHR-SAVED"]})";
   std::map<std::string, DeviceInfo> devices;
-  for (int i = 0; i < 100 && !devices.count("LHR-SAVED"); ++i) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  bool edited = false;
+  for (int i = 0; i < 2000 && !(edited && devices.count("LHR-SAVED")); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    for (const auto& e : session->PollEvents()) {
+      if (e.text.find("0.json") == std::string::npos) continue;
+      session->SetDeviceEnabled("LHR-SAVED", true);
+      session->SetDeviceImuDisabled("LHR-SAVED", false);
+      session->SetDeviceHoldCovered("LHR-SAVED", true);
+      edited = true;
+    }
     for (const auto& d : session->Snapshot().devices) devices[d.info.serial] = d.info;
   }
+  ASSERT_TRUE(edited);
+  const auto settings = nlohmann::json::parse(std::ifstream(options.settingsPath));
+  for (const auto* key : {"disabledDevices", "disableImuDevices", "holdCoveredExcept"}) EXPECT_TRUE(settings.at(key).empty());
   EXPECT_TRUE(devices["LHR-SAVED"].connected);
+  EXPECT_TRUE(devices["LHR-SAVED"].enabled);
+  EXPECT_FALSE(devices["LHR-SAVED"].imuDisabled);
+  EXPECT_TRUE(devices["LHR-SAVED"].holdCovered);
   for (const auto* id : {"LHR-EMPTY", "LHR-BAD", "LHR-LATE"}) EXPECT_EQ(devices[id].configJson, saved.dump());
   EXPECT_EQ(devices["LHR-LIVE"].model, "live");
   // Wait for a real pose before delaying storage. Timestamps during bootstrap only track clock offsets.
@@ -5055,21 +5457,28 @@ TEST(CoveredHold, DeviceEditsPreserveOtherKeysAndRespectHostPersistence) {
   options.replayPath = "no-such-capture.lhraw";
   options.settingsPath = path.string();
   for (bool standalone : {false, true}) {
-    { std::ofstream(path) << R"({"vrchatCalibration":false,"disabledDevices":["B"]})"; }
+    { std::ofstream(path) << "{}"; }
     auto session = standalone ? Session::Create(options) : lh::runtime::DriverSession::Create(
         options, [](const auto& file) { return lh::platform::ReadSettingsFile(file); });
     std::string error;
     session->Start(&error);
+    auto* input = dynamic_cast<IInputSink*>(session.get());
+    ASSERT_NE(input, nullptr);
+    input->OnDeviceAttached("A", kTestTrackerConfig);
+    // A second editor added B after startup.
+    std::ofstream(path) << R"({"vrchatCalibration":false,"disabledDevices":["B"],"disableImuDevices":["B"],"holdCoveredExcept":["B"]})";
     session->SetDeviceEnabled("A", false);
     session->SetDeviceImuDisabled("A", true);
     session->SetDeviceHoldCovered("A", false);
     const auto settings = nlohmann::json::parse(std::ifstream(path));
     EXPECT_EQ(settings.at("vrchatCalibration"), false);
-    EXPECT_EQ(settings.at("disabledDevices"), standalone ? nlohmann::json({"A", "B"}) : nlohmann::json({"B"}));
-    EXPECT_EQ(settings.contains("disableImuDevices"), standalone);
-    EXPECT_EQ(settings.contains("holdCoveredExcept"), standalone);
+    for (const auto* key : {"disabledDevices", "disableImuDevices", "holdCoveredExcept"})
+      EXPECT_EQ(settings.at(key), standalone ? nlohmann::json({"A", "B"}) : nlohmann::json({"B"}));
     { std::ofstream(path) << "{"; }
-    session->SetDeviceEnabled("B", true);
+    session->SetDeviceEnabled("A", true);
+    const auto snapshot = session->Snapshot();
+    ASSERT_EQ(snapshot.devices.size(), 1u);
+    EXPECT_EQ(snapshot.devices.front().info.enabled, !standalone);
     EXPECT_EQ(std::filesystem::file_size(path), 1u);
     session->Stop();
   }
@@ -5082,7 +5491,7 @@ TEST(CoveredHold, ListedDeviceIsNeverHeld) {
   if (!std::filesystem::exists(capture)) GTEST_SKIP();
   const auto path = (std::filesystem::temp_directory_path() /
                      ("lh-test-hold-listed-" + std::to_string(lh::platform::ProcessId()) + ".json")).string();
-  { std::ofstream(path) << R"({"holdCoveredExcept": ["LHR-002169E6"]})"; }
+  { std::ofstream(path) << R"({"controllers":1,"holdCoveredTrackers":false,"holdCoveredExcept":["LHR-002169E6"]})"; }
   SessionOptions options;
   options.replayPath = capture;
   options.replayRealtime = false;
@@ -5867,14 +6276,20 @@ TEST(SessionReplay, OriginTiltedWhileNothingRan) {
   const auto result = Replay(room, dir);
   EXPECT_TRUE(HasEvent(result, "re-placed after a bump"));
   const auto now = nlohmann::json::parse(ReadFile(room));
-  for (const auto& a : learned["rooms"][0]["bases"])
-    for (const auto& b : now["rooms"][0]["bases"])
-      if (a["serial"] == b["serial"]) {
-        const Eigen::Isometry3d d = pose(a).inverse() * pose(b);
-        std::printf("%08X: %.0f mm, %.2f deg off\n", a["serial"].get<uint32_t>(), 1000 * d.translation().norm(),
-                    Eigen::AngleAxisd(d.rotation()).angle() * kDegreesPerRadian);
-        EXPECT_LT(d.translation().norm(), 0.03) << std::hex << a["serial"].get<uint32_t>();
-      }
+  std::map<uint32_t, Eigen::Isometry3d> expected;
+  for (const auto& a : learned.at("rooms").at(0).at("bases"))
+    ASSERT_TRUE(expected.emplace(a.at("serial").get<uint32_t>(), pose(a)).second);
+  ASSERT_EQ(expected.size(), 3u);
+  for (const auto& b : now.at("rooms").at(0).at("bases")) {
+    const auto serial = b.at("serial").get<uint32_t>();
+    ASSERT_TRUE(expected.contains(serial)) << std::hex << serial;
+    const Eigen::Isometry3d d = expected.at(serial).inverse() * pose(b);
+    std::printf("%08X: %.0f mm, %.2f deg off\n", serial, 1000 * d.translation().norm(),
+                Eigen::AngleAxisd(d.rotation()).angle() * kDegreesPerRadian);
+    EXPECT_LT(d.translation().norm(), 0.03) << std::hex << serial;
+    expected.erase(serial);
+  }
+  EXPECT_TRUE(expected.empty());
   std::filesystem::remove_all(dir);
 }
 
@@ -6156,6 +6571,21 @@ TEST(SessionReplay, ADeletionBeforeTheEndStaysDeleted) {
 }
 #endif
 
+// A user folder with letters outside the system's code page, as MSVC takes a plain string for a path.
+TEST(RoomMap, IsSavedInAFolderWithAnyName) {
+  const auto dir = std::filesystem::temp_directory_path() /
+                   std::filesystem::path(u8"lh-test-Matt\u00e9o-\u304b-" + std::filesystem::path(std::to_string(lh::platform::ProcessId())).u8string());
+  std::filesystem::create_directories(dir);
+  const std::string path = lh::platform::PathUtf8(dir / "roommap.json");
+  std::string error;
+  EXPECT_TRUE(RoomMap().Save(path, &error)) << error;
+  EXPECT_TRUE(std::filesystem::exists(dir / "roommap.json"));
+  bool deleted = false;
+  EXPECT_TRUE(RoomMap().Save(path, &error, &deleted)) << error;
+  EXPECT_FALSE(deleted);
+  std::filesystem::remove_all(dir);
+}
+
 #if defined(_WIN32) || defined(__linux__)
 // A deletion racing the write that replaces the room map is never written over (upstream issue 336).
 TEST(RoomMapFile, ARacingDeletionIsNotWrittenOver) {
@@ -6249,19 +6679,4 @@ TEST(RoomMapFile, ACrashWhileReplacingKeepsTheMap) {
     EXPECT_FALSE(std::filesystem::exists(path + ".tmp"));
   }
   std::filesystem::remove(path);
-}
-
-// A user folder with letters outside the system's code page, as MSVC takes a plain string for a path.
-TEST(RoomMap, IsSavedInAFolderWithAnyName) {
-  const auto dir = std::filesystem::temp_directory_path() /
-                   std::filesystem::path(u8"lh-test-Matt\u00e9o-\u304b-" + std::filesystem::path(std::to_string(lh::platform::ProcessId())).u8string());
-  std::filesystem::create_directories(dir);
-  const std::string path = lh::platform::PathUtf8(dir / "roommap.json");
-  std::string error;
-  EXPECT_TRUE(RoomMap().Save(path, &error)) << error;
-  EXPECT_TRUE(std::filesystem::exists(dir / "roommap.json"));
-  bool deleted = false;
-  EXPECT_TRUE(RoomMap().Save(path, &error, &deleted)) << error;
-  EXPECT_FALSE(deleted);
-  std::filesystem::remove_all(dir);
 }

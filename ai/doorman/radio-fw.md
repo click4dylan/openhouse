@@ -170,8 +170,10 @@ controller rebooted.
   or lockup reset (`crash_boot`); a reset of any kind is back on the LDO. Only a board known to have its inductors
   takes it (`board_dcdc`: Index controllers 0x11xxxx09, VIVE Tracker 3.0 0x84020109; others with this image, e.g.
   the VIVE Tracker 2018 or a Tundra, aren't known to): the radio asks its main MCU for feature 0x05 (hardware id at
-  [41]) every second until it answers (every 10 s after 5 minutes), keeps that answer to itself, and once joined sends the
-  dongle an unasked air `q` so it sends the switch again (one sent before the join is dropped when the link starts). Feature reads go unanswered after a radio-only restart
+  [41]) every second until it answers (every 10 s after 5 minutes), keeps that answer to itself, and sends the
+  dongle an unasked air `q` so it sends the switch again. Only while linked (0x6A000041): the main MCU takes any read as
+  being connected, and asking before the join made a Tracker 3.0 connect twice within a second of starting, with its
+  battery read in between. Under 15 C it then kept its light sensors off. Feature reads go unanswered after a radio-only restart
   (air `R`) while the radio has lost the main MCU's `l` 1 (lead0 0): then the converter stays off.
 * On by default from 0x6A00003C (rx sleep 1, cpu sleep 3; nRF51 build off): 0x6A00003B ran 2 h 21 m with four dongles
   in step and ten radios, no drops (loss 6.1 % median vs 4.6 % sleep-off on another day, mostly one Wi-Fi channel).

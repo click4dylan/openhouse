@@ -37,6 +37,9 @@
 #include "model_scale.hpp"
 #include "room_map.hpp"
 #include "room_solver.hpp"
+#ifdef LH_RUNTIME_TESTS
+#include "session_test.hpp"
+#endif
 #include "rotor_reference.hpp"
 #include "sob_channels.hpp"
 #include "tracking/disambiguator_sob.hpp"
@@ -163,12 +166,22 @@ bool IsMappedInput(const json& j) {
   return f.contains("mapped_input") && f.at("mapped_input").is_boolean() && f.at("mapped_input").get<bool>() &&
          !j.value("input_profile", "").empty();
 }
+
+// A Somnium VR1: its config calls it a controller, as Somnium's own SteamVR driver loads the lighthouse
+// driver and makes the headset out of that device. Its firmware runs in headset mode. The model is checked
+// too: a home-made tracker's firmware may say the same.
+bool IsWrappedHeadset(const json& j) {
+  if (!j.contains("firmware_config") || !j.at("firmware_config").is_object()) return false;
+  const auto& f = j.at("firmware_config");
+  return f.contains("mode") && f.at("mode").is_string() && Lower(f.at("mode").get<std::string>()) == "hmd" &&
+         Lower(j.value("model_number", "")) == "vr-1";
+}
 }  // namespace
 
 DeviceRole RoleFromConfig(const std::string& configJson) {
   const json j = json::parse(configJson);
   const std::string cls = Lower(j.value("device_class", ""));
-  if (cls == "hmd") return DeviceRole::Hmd;
+  if (cls == "hmd" || IsWrappedHeadset(j)) return DeviceRole::Hmd;
   // As the stock driver: "generic_tracker" makes a controller a tracker (e.g. on a hip).
   if (Lower(j.value("tracked_controller_role", "")) == "generic_tracker") return DeviceRole::Tracker;
   if (cls == "controller") {
@@ -461,8 +474,9 @@ class SessionImpl final : public DriverSession, public InputSinkBase {
   std::optional<bool> OriginMoved() const;
   struct Accused { uint32_t other = 0; double since = 0; std::string burst; } accused_;  // contradicts the origin; 0: none
   std::map<std::pair<uint32_t, uint32_t>, std::deque<std::pair<double, DeviceId>>> contradictions_;
-  bool SolveDue() const;
+  bool SolveDue();
   RoomSolveInput SolveInput();
+  friend struct SessionRoomTestAccess;
   void ApplySolve(const RoomSolveOutput& out);
   void SolverMain();
   bool LoadSettings();
@@ -482,6 +496,7 @@ class SessionImpl final : public DriverSession, public InputSinkBase {
   std::vector<ScaleReference> scaleRefs_;
   std::set<std::string> scaleRoots_;
   std::mutex deviceSettingsMutex_;  // serialize standalone edits without blocking the pose lock
+  std::atomic<bool> deviceSettingsEdited_{false};
   bool SaveDeviceSetting(const char* key, const std::string& serial, bool enabled);
   void SetOutputTuning(double positionSmoothing, double rotationSmoothing, bool reportAcceleration) override;
   void SetHoldCovered(bool trackers, bool controllers, double seconds, bool body, bool arms) override;
@@ -662,6 +677,8 @@ class SessionImpl final : public DriverSession, public InputSinkBase {
   std::set<std::string> disableImuDevices_;
   double smoothPosition_ = DeviceTracker::kDefaultSmoothing, smoothRotation_ = DeviceTracker::kDefaultSmoothing;
   bool reportAcceleration_ = true;
+  void ConfigureHold(bool trackers, bool controllers, double seconds, bool body, bool arms);
+  bool explicitHold_ = false;
   bool holdCoveredTrackers_ = false, holdCoveredControllers_ = false;  // SetHoldCovered
   std::set<std::string> holdCoveredExcept_;  // settings.json: these aren't (SetDeviceHoldCovered)
   double holdCoveredSeconds_ = 120;
@@ -717,8 +734,6 @@ class SessionImpl final : public DriverSession, public InputSinkBase {
   // Room solver.
   KeyframeStore keyframes_;
   std::map<std::string, std::shared_ptr<const TrackedObjectModel>> models_;
-  bool newKeyframes_ = false;
-  int addedKeyframes_ = 0;      // since the last SolveInput: the newest entries of the store
   bool syncSolve_ = false;
   double lastSolve_ = -1e300;   // session time of the last solve
   double solveInterval_ = 1.0;  // grows while solves stop moving the bases (see ApplySolve)
@@ -736,7 +751,6 @@ class SessionImpl final : public DriverSession, public InputSinkBase {
 
 bool SessionImpl::Start(std::string* error) {
   if (running_) return true;
-  HostReport();  // Cache the static host description before the first pose.
   const bool replay = !options_.replayPath.empty();
   std::string err;
   // Room map: replays use an in-memory map unless a path is given explicitly.
@@ -747,6 +761,7 @@ bool SessionImpl::Start(std::string* error) {
   settingsPath_ = options_.settingsPath.empty() && !replay ? DefaultSettingsPath() : options_.settingsPath;
   preinitDir_ = options_.preinitDirectory == "-" ? "" : options_.preinitDirectory.empty() && !replay ? DefaultPreinitDirectory()
                                                                                                     : options_.preinitDirectory;
+  stop_ = false;
   settingsReady_ = false;
   if (!LoadSettings()) {
     const auto why = "cannot read settings " + settingsPath_ + " (unreadable or invalid JSON)";
@@ -786,7 +801,6 @@ bool SessionImpl::Start(std::string* error) {
     for (auto& text : room_.TakeLogs()) Emit(SessionEventType::Log, "", text);
     UpdateMixedRoom();
   }
-  stop_ = false;
   finished_ = false;
   syncSolve_ = replay && !options_.replayRealtime;
   // The solver thread starts only once Start can't fail any more: a failed Start left it
@@ -1162,6 +1176,7 @@ std::map<DeviceId, std::string> SessionImpl::ReadPreinit() {
     if (e.path().extension() == ".json") files.push_back(e.path());
   std::sort(files.begin(), files.end());
   for (const auto& file : files) {
+    if (stop_) break;
     const std::string config = ReadFile(platform::PathUtf8(file));
     // The serial: a file named like one (LHR-0704E07A.json, as `lhtool configs` saves
     // them), else the config's own (wired headsets' configs say "LHR-XXXXXXXX").
@@ -2155,28 +2170,39 @@ std::optional<bool> SessionImpl::OriginMoved() const {
   return false;
 }
 
+static void DropRelearned(RoomMap& room, KeyframeStore& store) {
+  for (uint32_t base : room.TakeRelearned()) store.DropBase(base);
+}
+
+static void RetryRoomSolve(RoomMap& room, KeyframeStore& store) {
+  DropRelearned(room, store);
+  store.RetrySubmitted();
+}
+
 void SessionImpl::TakeKeyframes(Device& d) {
-  for (uint32_t base : room_.TakeRelearned()) keyframes_.DropBase(base);
-  for (auto& k : d.tracker->TakeKeyframes()) {
+  auto views = d.tracker->TakeKeyframes();
+  if (!views.empty()) DropRelearned(room_, keyframes_);
+  for (auto& k : views) {
     if (room_.Conflicted(k->primary) ||
         std::any_of(k->samples.begin(), k->samples.end(), [&](const auto& entry) { return room_.Conflicted(entry.first); }))
       continue;
     std::optional<Eigen::Isometry3d> pose;
     if (const RoomBase* primary = room_.Base(k->primary)) pose = primary->worldFromBase * k->primaryFromDevice;
-    if (keyframes_.Add(std::move(k), pose)) { newKeyframes_ = true; ++addedKeyframes_; }
+    keyframes_.Add(std::move(k), pose);
   }
-  if (!newKeyframes_ || !SolveDue()) return;
+  if (!SolveDue()) return;
   if (syncSolve_) {
     lastSolve_ = now_;
-    newKeyframes_ = false;
     ApplySolve(SolveRoom(SolveInput()));
   } else {
     solverWake_.notify_one();
   }
 }
 
-bool SessionImpl::SolveDue() const {
-  if (!room_.Active() || !room_.Origin()) return false;
+bool SessionImpl::SolveDue() {
+  // A station can move after the device wakes the solver and before it takes the lock.
+  DropRelearned(room_, keyframes_);
+  if (!keyframes_.HasFresh() || !room_.Active() || !room_.Origin()) return false;
   // Locating a seen base quickly matters most; refinement can be slower.
   bool missing = false;
   for (const auto& [serial, b] : bases_)
@@ -2185,9 +2211,7 @@ bool SessionImpl::SolveDue() const {
 }
 
 RoomSolveInput SessionImpl::SolveInput() {
-  RoomSolveInput in;
-  in.keyframes = keyframes_.All();
-  in.fresh = std::min(addedKeyframes_, int(in.keyframes.size()));
+  RoomSolveInput in = keyframes_.TakeInput();
   for (const auto& b : room_.Bases()) {
     if (b.provisional) continue;
     in.known[b.serial] = b.worldFromBase;
@@ -2220,9 +2244,17 @@ RoomSolveInput SessionImpl::SolveInput() {
     }
   in.models = models_;
   in.refineBases = !std::getenv("LH_EVALUATE_ROOM");  // diagnostics: score a fixed room
-  addedKeyframes_ = 0;
   return in;
 }
+
+#ifdef LH_RUNTIME_TESTS
+RoomMap& SessionRoomTestAccess::Map(Session& session) { return static_cast<SessionImpl&>(session).room_; }
+KeyframeStore& SessionRoomTestAccess::Store(Session& session) { return static_cast<SessionImpl&>(session).keyframes_; }
+bool SessionRoomTestAccess::Due(Session& session) { return static_cast<SessionImpl&>(session).SolveDue(); }
+void SessionRoomTestAccess::Apply(Session& session, const RoomSolveOutput& out) {
+  static_cast<SessionImpl&>(session).ApplySolve(out);
+}
+#endif
 
 void SessionImpl::ApplySolve(const RoomSolveOutput& out) {
   Emit(SessionEventType::Log, "", "room solve: " + out.summary, LogLevel::Debug);
@@ -2252,12 +2284,13 @@ void SessionImpl::ApplySolve(const RoomSolveOutput& out) {
     Emit(SessionEventType::Log, "", text, LogLevel::Debug);
   }
   if (LightMovedLockedBase(out)) {
+    RetryRoomSolve(room_, keyframes_);
     CollectLogs(nullptr);
     return;
   }
   if (room_.OriginRelearning()) {
     const auto o = out.bases.find(origin);
-    if (o != out.bases.end() && o->second.keyframes > 0)
+    if (o != out.bases.end() && o->second.keyframes > 0 && o->second.covarianceValid)
       room_.ApplyOriginSolved(o->second.worldFromBase, o->second.positionVariance, o->second.keyframes);
   } else {
     // Every other base far off at once (three or more bases): it's the origin that moved.
@@ -2275,6 +2308,7 @@ void SessionImpl::ApplySolve(const RoomSolveOutput& out) {
     }
     if (others >= 2 && farOff == others) {
       room_.Bump(origin, "every other base appears moved by it");
+      RetryRoomSolve(room_, keyframes_);
       CollectLogs(nullptr);
       return;
     }
@@ -2407,7 +2441,18 @@ bool SessionImpl::LightMovedLockedBase(const RoomSolveOutput& out) {
     lightCooldown_[serial] = now_ + kCooldown;
     bumped = true;
   }
+  // The retry reuses the peers' fresh views. Only rejection-based strikes are independent of them.
+  if (bumped) {
+    for (auto& [serial, strikes] : lightStrikes_)
+      if (!moved.at(serial).rejected) --strikes;
+  }
   return bumped;
+}
+
+bool AcceptRoomSolve(RoomMap& room, KeyframeStore& store, uint64_t bumps) {
+  if (bumps == room.Bumps()) return true;
+  RetryRoomSolve(room, store);
+  return false;
 }
 
 void SessionImpl::SolverMain() {
@@ -2417,18 +2462,15 @@ void SessionImpl::SolverMain() {
     solverWake_.wait_for(lock, std::chrono::milliseconds(100));
     if (stop_) break;
     Tick();
-    if (!newKeyframes_ || !SolveDue()) continue;
-    newKeyframes_ = false;
+    if (!SolveDue()) continue;
     lastSolve_ = now_;
     const RoomSolveInput input = SolveInput();
     const uint64_t resets = roomResets_, bumps = room_.Bumps();
     lock.unlock();
     const RoomSolveOutput out = SolveRoom(input);
     lock.lock();
-    // A reset meanwhile: solved against the old room. A base bumped meanwhile: solved from
-    // keyframes before the knock, it would re-place the base where it was and end the
-    // relearn. The next solve, from the fresh keyframes, is soon.
-    if (resets == roomResets_ && bumps == room_.Bumps()) ApplySolve(out);
+    if (resets != roomResets_) continue;
+    if (AcceptRoomSolve(room_, keyframes_, bumps)) ApplySolve(out);
   }
 }
 
@@ -2825,18 +2867,25 @@ void SessionImpl::ApplyLearnedImu(const DeviceId& id, const std::string& config,
 }
 
 bool SessionImpl::LoadSettings() {
+  deviceSettingsEdited_ = false;
   std::optional<json> file;
   if (!settingsPath_.empty()) {
     file = settingsReader_ ? settingsReader_(settingsPath_) : platform::ReadSettingsFile(settingsPath_);
     if (!file) return false;
   }
+  {
+    std::lock_guard lock(mutex_);
+    // Retry a stale read before preinit. Edits during preinit then apply on top of the baseline.
+    if (stop_ || deviceSettingsEdited_) return false;
+    if (file) ApplySettings(*file);
+    if (options_.mixedLight != MixedLightOptions{}) mixed_ = options_.mixedLight;  // lhtool --mixed-light
+    for (const auto& serial : options_.disabledDevices) disabled_.insert(serial);
+    for (const auto& serial : options_.disableImuDevices) disableImuDevices_.insert(serial);
+  }
   const auto saved = ReadPreinit();
   std::lock_guard lock(mutex_);
-  if (file) ApplySettings(*file);
+  if (stop_) return false;
   settingsReady_ = true;
-  if (options_.mixedLight != MixedLightOptions{}) mixed_ = options_.mixedLight;  // lhtool --mixed-light
-  for (const auto& serial : options_.disabledDevices) disabled_.insert(serial);
-  for (const auto& serial : options_.disableImuDevices) disableImuDevices_.insert(serial);
   // USB can attach while settings are unavailable. Prefer live data, falling back by serial.
   for (auto& [id, d] : devices_)
     if (d.attached && !d.tracker && !d.info.configJson.empty()) ConfigureAttached(id, d.info.configJson);
@@ -2860,7 +2909,7 @@ bool SessionImpl::WaitForSettings() {
   if (settingsReady_) return true;
   while (!stop_) {
     if (LoadSettings()) return true;
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    if (!stop_) std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   return false;
 }
@@ -2880,7 +2929,6 @@ void SessionImpl::ApplySettings(const json& j) {
     for (const auto& serial : j.value("disabledDevices", std::vector<std::string>{})) disabled_.insert(serial);
     for (const auto& serial : j.value("disableImuDevices", std::vector<std::string>{})) disableImuDevices_.insert(serial);
     for (const auto& serial : j.value("slideCoveredDevices", std::vector<std::string>{})) slideCoveredDevices_.insert(serial);
-    for (const auto& serial : j.value("holdCoveredExcept", std::vector<std::string>{})) holdCoveredExcept_.insert(serial);
     if (j.contains("mixedLight")) {
       // 1.0 and 2.0 base stations together: true/false, or
       // {"enabled": true, "controllers": true, "trackers": true, "scout": true, "preferLh2": false,
@@ -2921,10 +2969,24 @@ void SessionImpl::ApplySettings(const json& j) {
   } catch (const std::exception& e) {
     Emit(SessionEventType::Log, "", "settings " + settingsPath_ + ": " + e.what());
   }
+  try {
+    for (const auto& serial : j.value("holdCoveredExcept", std::vector<std::string>{})) holdCoveredExcept_.insert(serial);
+    if (!explicitHold_)
+      ConfigureHold(j.value("holdCoveredTrackers", false), j.value("holdCoveredControllers", false),
+                    1e9,  // as the driver: held for as long as they're connected
+                    j.value("moveCoveredBody", j.value("moveCoveredLegs", false)), j.value("moveCoveredArms", false));
+  } catch (const std::exception& e) {
+    Emit(SessionEventType::Log, "", "settings " + settingsPath_ + ": " + e.what());
+  }
 }
 
 void SessionImpl::SetHoldCovered(bool trackers, bool controllers, double seconds, bool body, bool arms) {
   std::lock_guard lock(mutex_);
+  explicitHold_ = true;
+  ConfigureHold(trackers, controllers, seconds, body, arms);
+}
+
+void SessionImpl::ConfigureHold(bool trackers, bool controllers, double seconds, bool body, bool arms) {
   moveCoveredBody_ = body;
   moveCoveredArms_ = arms;
   holdCoveredTrackers_ = trackers;
@@ -3053,11 +3115,15 @@ void SessionImpl::SetMixedLight(const MixedLightOptions& options) {
 }
 
 bool SessionImpl::SaveDeviceSetting(const char* key, const std::string& serial, bool enabled) {
-  if (settingsReader_ || settingsPath_.empty()) return true;
+  if (settingsPath_.empty()) return true;
   try {
-    platform::EditSettingsFile(settingsPath_, [&](auto& settings) {
-      return platform::SetDevicePreference(settings, key, serial, enabled);
-    });
+    if (!settingsReader_) {
+      platform::EditSettingsFile(settingsPath_, [&](auto& settings) {
+        return platform::SetDevicePreference(settings, key, serial, enabled);
+      });
+    }
+    // The driver has already updated its cache. Even a no-op in memory can supersede a read.
+    deviceSettingsEdited_ = true;
     return true;
   } catch (const std::exception& e) {
     std::lock_guard lock(mutex_);
@@ -3151,7 +3217,6 @@ bool SessionImpl::ResetRoomLocked(const std::string& why, bool everyRoom) {
   keyframes_.Clear();
   lastSolved_.clear();
   solveInterval_ = 1.0;
-  newKeyframes_ = false;
   ++roomResets_;
   for (auto& [id, d] : devices_) {
     if (!d.tracker) continue;
@@ -3228,7 +3293,7 @@ std::unique_ptr<DriverSession> DriverSession::Create(const SessionOptions& optio
 }  // namespace runtime
 
 std::unique_ptr<Session> Session::Create(const SessionOptions& options) {
-  return std::make_unique<runtime::SessionImpl>(options);
+  return runtime::DriverSession::Create(options, {});
 }
 
 }  // namespace lh

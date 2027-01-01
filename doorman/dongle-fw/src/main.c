@@ -5,6 +5,7 @@
 #include "device/dcd.h"      /* the event ids, for tud_event_hook_cb */
 #include "dongle.h"
 #include "doorman_link.h"
+#include "failsafe.h"
 #include "link.h"
 #include "banks.h"
 #include "target.h"
@@ -225,52 +226,22 @@ void tud_event_hook_cb(uint8_t rhport, uint32_t id, bool in_isr) {
 enum { USB_FULL, USB_COMPAT, USB_FAILSAFE };
 static uint8_t usb_mode, failsafe_why;
 int usb_nif(void) { return usb_mode == USB_FAILSAFE ? 1 : usb_mode == USB_COMPAT ? COMPAT_NIF : DONGLE_NIF; }
-/* The host's tries at the dongle: a bus reset after it was configured (the host gave up on it and starts over), or
-   two in a row that never got it configured (an enumeration takes one or two; Windows retrying a device it has
-   no bandwidth for, Code 10, never configures it). FS_TRIES of them within FS_WINDOW_MS make the fail-safe, but
-   only while a host has sent a command within FS_HOST_MS: a repeater on a charger, or a dongle nothing opened,
-   is left alone. All of it is in RAM, so a power cycle starts it over. */
-#define FS_TRIES      3
-#define FS_WINDOW_MS  120000u
+/* When it comes on: failsafe.h. Only while a host has sent a command within FS_HOST_MS: a repeater on a charger, or a
+   dongle nothing opened, is left alone. All of it is in RAM, so a power cycle starts it over. */
 #define FS_HOST_MS    300000u
-#define FS_BACK_MS    10000u
 static uint32_t fs_reconnect_ms;
 static void failsafe_check(void)
 {
-    static uint32_t seen, tries[FS_TRIES];
-    static uint8_t configured, unconf, n, kind;
+    static failsafe_t fs;
     if (fs_reconnect_ms) {                  /* off the bus a moment so the host enumerates it again */
         if ((int32_t)(ms_ticks - fs_reconnect_ms) >= 0) { fs_reconnect_ms = 0; tud_connect(); }
         return;
     }
-    if (tud_mounted()) { configured = 1; unconf = 0; }
-    /* Unplugged (a receiver hub that keeps its own power stays on) or the PC asleep: the bus goes quiet, then the host
-       sets the dongle up again with a few resets. Those aren't a failing port: the count starts over, and resets in
-       the first FS_BACK_MS after it don't count. Replugging a receiver put it in the fail-safe each time. */
-    static uint32_t quiet_since, back_ms;   /* a host retrying a failing setup leaves the bus idle only briefly */
     const int vbus = (NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk) != 0;
-    if (tud_suspended() || !vbus) { if (!quiet_since) quiet_since = ms_ticks | 1u; }
-    else if (quiet_since) {
-        if (ms_ticks - quiet_since >= 1000u) { n = 0; configured = 0; unconf = 0; back_ms = ms_ticks | 1u; }
-        quiet_since = 0;
-    }
-    const uint32_t resets = usb_resets;
-    if (resets == seen) return;
-    const uint32_t fresh = resets - seen;
-    seen = resets;
-    if (back_ms && ms_ticks - back_ms < FS_BACK_MS) { configured = 0; unconf = 0; return; }
-    if (usb_mode == USB_FAILSAFE || !cmd_ms || ms_ticks - cmd_ms > FS_HOST_MS) { configured = 0; unconf = 0; return; }
-    for (uint32_t i = 0; i < fresh; i++) {
-        int tried = 0;
-        if (configured) { configured = 0; tried = 1; kind = 1; }
-        else if (++unconf >= 2) { unconf = 0; tried = 1; kind = 2; }
-        if (!tried) continue;
-        for (int k = FS_TRIES - 1; k > 0; k--) tries[k] = tries[k - 1];
-        tries[0] = ms_ticks | 1u;
-        if (n < FS_TRIES) n++;
-    }
-    if (n < FS_TRIES || ms_ticks - tries[FS_TRIES - 1] > FS_WINDOW_MS) return;
-    failsafe_why = kind;     /* 1: dropped after being configured, 2: never configured */
+    const int why = failsafe_step(&fs, ms_ticks, tud_mounted(), tud_suspended() || !vbus, usb_resets,
+                                  usb_mode != USB_FAILSAFE && cmd_ms && ms_ticks - cmd_ms <= FS_HOST_MS);
+    if (!why) return;
+    failsafe_why = (uint8_t)why;
     usb_mode = USB_FAILSAFE;
     tud_disconnect();
     fs_reconnect_ms = (ms_ticks + 300u) | 1u;
@@ -654,6 +625,7 @@ int main(void) {
         usb_task();
         failsafe_check();
         if (ms_ticks > 10000 && NRF_POWER->GPREGRET2 && !safe_mode) NRF_POWER->GPREGRET2 = 0;   /* stable: not a quick crash */
+        link_set_pc(tud_mounted());
         if (!safe_mode) link_poll();        /* one TDMA cycle; services USB through usb_service() */
         reply_scan();
         usb_service();

@@ -188,6 +188,8 @@ class Air:
         except UcError as e: raise Fail(f'CPU fault {e} at pc {mu.reg_read(UC_ARM_REG_PC):#x}')
         if mu.reg_read(UC_ARM_REG_PC) != self.RET: raise Fail(f'{fn:#x} did not return')
         for x, v in zip(regs, saved): mu.reg_write(x, v)
+    def linked(self, on=True):
+        self.r.mu.mem_write(self.s['link_up'], bytes([on]))
     def frames_up(self):
         r, s = self.r, self.s
         q = bytes(r.mu.mem_read(s['uq'], 1024))
@@ -293,13 +295,13 @@ def main():
         q = a.req(b'\xf0q\x10')
         check("F0 'q' 0x10 before the device said what it is: takes 0x07, DC/DC off", q and q[3] == 0x07 and r.r32(DCDCEN) == 0)
         a.req(b'\xf0q\x00')
-        check("the radio asks the main MCU (feature 0x05); Index controller 0x110e0009", answer_board(r, 0x110E0009))
-        r.xfer(b'\x00'); a.frames_up()
-        check("  ...not linked yet: no unasked 'q' (starting the link would drop it)", not [f for f in a.frames_up() if f[:2] == b'\xf0q'])
-        r.mu.mem_write(a.s['link_up'], b'\x01'); r.xfer(b'\x00'); r.xfer(b'\x00')
+        check("not linked: never asks the main MCU who it is (it takes any read as being connected)", not answer_board(r, 0x110E0009))
+        a.linked()
+        check("linked: asks (feature 0x05); Index controller 0x110e0009", answer_board(r, 0x110E0009))
+        r.xfer(b'\x00'); r.xfer(b'\x00')
         up = [f for f in a.frames_up() if f[:2] == b'\xf0q']
-        check("  ...linked: tells the dongle unasked, F0 'q' [state 0][takes 0x17][hardware id]", up and up[-1] == b'\xf0q\x00\x17' + struct.pack('<I', 0x110E0009))
-        r.mu.mem_write(a.s['link_up'], b'\x00')
+        check("  ...tells the dongle unasked, F0 'q' [state 0][takes 0x17][hardware id]", up and up[-1] == b'\xf0q\x00\x17' + struct.pack('<I', 0x110E0009))
+        a.linked(False)
         on = a.req(b'\xf0W\x7f\xff\x00\xff\x01')
         check("F0 'W' [6] 1 -> DC/DC on, reported", r.r32(DCDCEN) == 1 and on and len(on) == 13 and on[12] == 1)
         off = a.req(b'\xf0W\x7f\xff\x00\xff\x00')
@@ -387,7 +389,8 @@ def main():
         ac = Air(c, syms(elf))                          # (one link: a new one would repeat the sequence number)
         rep = ac.req(b'\xf0W\x7f\xff\x00\xff\x01')
         check('  boot clears DCDCEN; W [6] 1 refused, reported 0', booted_ldo and c.r32(0x40000578) == 0 and rep and rep[12] == 0)
-        answer_board(c, 0x110E0009)
+        ac.linked()
+        check('  asks the main MCU once linked', answer_board(c, 0x110E0009))
         q = ac.req(b'\xf0q\x10')
         check("  'q' 0x10 refused (an Index controller): takes 0x07, state 0, DC/DC off", c.r32(0x40000578) == 0 and q and q[2] == 0 and q[3] == 0x07)
         print('DC/DC only on boards known to have its inductors')
@@ -395,12 +398,13 @@ def main():
                                   (0xF0000109, 'Tundra Tracker', False), (0x110B0209, 'Index controller (another revision)', True)):
             b = Radio(fw); b.cmd(b'X', 0x58); b.t_us = 3_000_000; b.xfer(b'\x00')
             ab = Air(b, syms(elf))
+            ab.linked()
             answered = answer_board(b, hwid)
             q = ab.req(b'\xf0q\x10'); w = ab.req(b'\xf0W\x7f\xff\x00\xff\x01')
             on = b.r32(0x40000578) == 1
             check(f"  {hwid:#010x} {name}: {'takes it' if takes else 'refused, q and W [6]'}",
                   answered and q and (q[3] == 0x17) == takes and on == takes and w and w[12] == (1 if takes else 0))
-        b = Radio(fw); b.cmd(b'X', 0x58); b.t_us = 3_000_000; b.xfer(b'\x00'); ab = Air(b, syms(elf))
+        b = Radio(fw); b.cmd(b'X', 0x58); b.t_us = 3_000_000; b.xfer(b'\x00'); ab = Air(b, syms(elf)); ab.linked()
         for _ in range(5): b.xfer(b'\x00'); b.t_us += 1_100_000
         q = ab.req(b'\xf0q\x10')
         check("  a main MCU that never answers: refused, hardware id 0", q and q[3] == 0x07 and q[4:] == bytes(4) and b.r32(0x40000578) == 0)

@@ -78,6 +78,7 @@ class Ui {
   void Testing(const DongleState& d);
   void RepeaterMain(const DongleState& d);
   void RepeaterSelf(const DongleState& d);
+  void RepeaterPaired(const DongleState& d);
   void RepeaterSpare(const DongleState& d);
   void DongleStrip(const DongleState& d);
   void PlacementPanel(bool tooFar);
@@ -160,6 +161,8 @@ class Ui {
   bool updateError_ = false;
   // Channels page: user channel blacklist / whitelist and firmware hop tuning (openhouse settings.json)
   lh::DoormanChannelPolicy channelPolicy_;
+  bool policyLoaded_ = false;
+  double nextPolicyRead_ = 0;
   DiagMode diagMode_ = DiagMode::Hybrid;
   bool diagSortWorst_ = true;
   void StartUpdate(std::shared_ptr<Dongle> d, const std::string& file, bool nordicDfu);

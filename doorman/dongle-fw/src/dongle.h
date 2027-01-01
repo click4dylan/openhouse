@@ -28,7 +28,7 @@ enum {
        into it; commit checks the CRC, writes its header (next sequence number) and restarts into it */
     CMD_BANK_BEGIN = 0x40, CMD_BANK_WRITE = 0x41, CMD_BANK_COMMIT = 0x42,
     /* compatibility mode: [0 off / 1 on / 0xFF read] -> [stored][USB mode now: 0 full, 1 compatibility, 2 fail-safe]
-       [slots live][fail-safe reason: 0 none, 1 reset after being configured, 2 never configured]. A change restarts the dongle. */
+       [slots live][fail-safe reason: 0 none, 1 reset soon after being configured, 2 never configured]. A change restarts the dongle. */
     CMD_COMPAT = 0x4E,
 };
 enum { ST_OK = 0, ST_BAD_CMD = 1, ST_BAD_ARG = 2, ST_TIMEOUT = 3,

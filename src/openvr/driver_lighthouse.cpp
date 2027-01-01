@@ -203,14 +203,10 @@ bool EqualsNoCase(const std::string& a, const char* b) {
 // slots (Create/UpdateBoolean, CreateScalar, CreateHaptic) are laid out as in _004.
 // Windows SteamVR accepted booleans sent through _004 but never applied them (no button
 // presses, no dashboard; grip/thumbstick/trackpad touch refused as invalid or wrong type).
-IVRDriverInput* ComponentInput() {
-  static IVRDriverInput* input = [] {
-    EVRInitError e = VRInitError_None;
-    auto* v5 = static_cast<IVRDriverInput*>(VRDriverContext()->GetGenericInterface("IVRDriverInput_005", &e));
-    if (v5 && e == VRInitError_None) return v5;
-    return VRDriverInput();
-  }();
-  return input;
+IVRDriverInput* ComponentInput(IVRDriverContext* context) {
+  EVRInitError e = VRInitError_None;
+  auto* v5 = static_cast<IVRDriverInput*>(context->GetGenericInterface("IVRDriverInput_005", &e));
+  return v5 && e == VRInitError_None ? v5 : VRDriverInput();
 }
 
 // The log, the recording of what the host was given and the rooms' files.
@@ -492,7 +488,7 @@ constexpr const char* kUpdateUrl = "openhouse://update-dongles";
 
 class Device : public ITrackedDeviceServerDriver {
  public:
-  explicit Device(DeviceStatic info) : info_(std::move(info)) {
+  Device(DeviceStatic info, IVRDriverInput* input) : info_(std::move(info)), input_(input) {
     pose_.qWorldFromDriverRotation = {1, 0, 0, 0};
     pose_.qDriverFromHeadRotation = {1, 0, 0, 0};
     pose_.qRotation = {1, 0, 0, 0};
@@ -518,8 +514,10 @@ class Device : public ITrackedDeviceServerDriver {
     container_ = VRProperties()->TrackedDeviceToPropertyContainer(objectId);
     SetProperties();
     connectedProps_ = true;
-    if (info_.role == lh::DeviceRole::Controller) CreateInputs();
-    else if (info_.role == lh::DeviceRole::Tracker && (HtcTracker() || info_.tundraTracker)) CreateTrackerInputs();
+    if (input_) {
+      if (info_.role == lh::DeviceRole::Controller) CreateInputs();
+      else if (info_.role == lh::DeviceRole::Tracker && (HtcTracker() || info_.tundraTracker)) CreateTrackerInputs();
+    }
     active_ = true;
     return VRInitError_None;
   }
@@ -1080,7 +1078,7 @@ class Device : public ITrackedDeviceServerDriver {
   // them: system -> power, trackpad click -> thumb; menu, grip and trigger keep their names. The
   // pogo pins drive grip (pin 3), trigger (pin 4), thumb (pin 5) and menu (pin 6).
   void CreateTrackerInputs() {
-    auto* in = ComponentInput();
+    auto* in = input_;
     const PropertyContainerHandle_t c = container_;
     auto created = [&](Input i, const char* path, EVRInputError e) {
       paths_[i] = path;
@@ -1102,7 +1100,7 @@ class Device : public ITrackedDeviceServerDriver {
   }
 
   void CreateInputs() {
-    auto* in = ComponentInput();
+    auto* in = input_;
     const PropertyContainerHandle_t c = container_;
     // Each component's path, and any creation error, logged (Windows SteamVR refused one
     // boolean as "wrong type" without saying which).
@@ -1149,7 +1147,7 @@ class Device : public ITrackedDeviceServerDriver {
 
   template <class B, class S1, class S2>
   void CreateIndexInputs(B& b, S1& s1, S2& s2) {
-    auto* in = ComponentInput();
+    auto* in = input_;
     const PropertyContainerHandle_t c = container_;
     b(SystemClick, "/input/system/click");
     b(SystemTouch, "/input/system/touch");
@@ -1196,7 +1194,7 @@ class Device : public ITrackedDeviceServerDriver {
 
   // Every component the profile lays out, by its own path.
   void CreateMappedInputs() {
-    auto* in = ComponentInput();
+    auto* in = input_;
     const PropertyContainerHandle_t c = container_;
     mappedInputs_.clear();
     for (const auto& m : mapped_.components) {
@@ -1220,6 +1218,7 @@ class Device : public ITrackedDeviceServerDriver {
   }
 
   void CreateSkeleton() {
+    if (!VRDriverInput()) return;  // Skeletons use the public interface only.
     const PropertyContainerHandle_t c = container_;
     std::vector<std::string> paths;
     if (const char* p = std::getenv("LH_HAND_POSES")) paths.emplace_back(p);
@@ -1332,7 +1331,7 @@ class Device : public ITrackedDeviceServerDriver {
         grip, s.gripForce, double(s.thumbstickClick), double(s.thumbstickTouch), s.thumbstickX, s.thumbstickY,
         double(s.trackpadTouch), s.trackpadX, s.trackpadY, s.trackpadForce, s.fingerIndex, s.fingerMiddle,
         s.fingerRing, s.fingerPinky, double(s.trackpadClick), double(s.gripClick), double(s.menuClick)};
-    auto* in = ComponentInput();
+    auto* in = input_;
     if (skeletonHandle_ || skeletonOtherHandle_) {
       skeletonInput_ = s;
       SendSkeleton(now);
@@ -1373,6 +1372,7 @@ class Device : public ITrackedDeviceServerDriver {
   bool basePublished_ = false;
   bool hadInput_ = false;
   DeviceStatic info_;
+  IVRDriverInput* const input_;
   std::atomic<bool> active_{false};
   const std::atomic<bool>* externalAlive_ = nullptr;  // AttachExternal: the host still has it
   lh::openvr::PublishedPose* published_ = nullptr;  // AttachExternal: handed every pose we publish
@@ -1602,11 +1602,12 @@ class Provider : public IServerTrackedDeviceProvider {
     // A testing switch: the filter without openhouse's improvements, not SteamVR's own tracking.
     if (std::getenv("LH_STOCK_FILTER"))
       Log("LH_STOCK_FILTER is set: running without openhouse's tracking improvements. Remove it unless you're testing");
-    Log(std::string("input components through ") +
-        (ComponentInput() != VRDriverInput() ? "IVRDriverInput_005" : IVRDriverInput_Version));
+    componentInput_ = ComponentInput(context_);
+    if (componentInput_) Log(std::string("input components through ") +
+                             (componentInput_ != VRDriverInput() ? "IVRDriverInput_005" : IVRDriverInput_Version));
     // SteamVR's dongle pairing menu: ours owns the dongles (registered before the stock
     // driver loads, which is kept off this mailbox).
-    if (options.replayPath.empty()) pairing_.Open(context_, [](const std::string& text) { Log(text); });
+    if (options.replayPath.empty()) pairing_.emplace().Open(context_, [](const std::string& text) { Log(text); });
     {
       std::lock_guard lock(radioMutex_);
       radioSession_ = session_.get();
@@ -1726,18 +1727,18 @@ class Provider : public IServerTrackedDeviceProvider {
     if (reportThread_.joinable()) reportThread_.join();  // a report being saved finishes first
     g_telemetry.Stop();
     step("report, telemetry");
+    // Drop local state only. The stock driver never calls slot 1 of the private mailbox ABI.
+    pairing_.reset();
+    expectedControllers_.clear();
     if (!recording_.empty()) {
       const auto path = recording_;
       const bool sidecar = recorderForRecording_;
       try {
         StopRecording();
-        PublishRecording(path, false, sidecar);
+        FinishReportInputs(path, false, sidecar);
       } catch (const std::exception& e) { Log(e.what()); }
     }
-    if (session_) {
-      session_->Stop();
-      for (const auto& e : session_->PollEvents()) Log(e.level, e.text, e.serial);   // a last save that failed
-    }
+    if (session_) session_->Stop();
     step("session");
     session_.reset();
     g_recorder.Close();
@@ -1748,6 +1749,7 @@ class Provider : public IServerTrackedDeviceProvider {
     lastReportError_.clear();
     reportCount_ = 0;
     devices_.clear();
+    componentInput_ = nullptr;
     snapshot_ = {};
     updates_.clear();
     detection_.reset();
@@ -1860,7 +1862,7 @@ class Provider : public IServerTrackedDeviceProvider {
     stock_.RunFrame();
     stockTook = HostClockSeconds() - stockStart;
     slow.Step("stock driver");
-    if (session_) {
+    if (session_ && pairing_) {
       std::string expected;
       {
         std::lock_guard lock(expectedMutex_);
@@ -1868,7 +1870,7 @@ class Provider : public IServerTrackedDeviceProvider {
       }
       // A malformed mailbox message must not leave RunFrame: it ends vrserver.
       try {
-        pairing_.Poll(*session_, expected);
+        pairing_->Poll(*session_, expected);
       } catch (const std::exception& e) {
         Log(std::string("pairing: ignored a request: ") + e.what());
       }
@@ -2002,7 +2004,7 @@ class Provider : public IServerTrackedDeviceProvider {
         while (const auto hmd = stock_.TakeActivated()) {
           // The stock driver's headset is up: our tracking drives its pose.
           DeviceStatic info{hmd->serial, {}, {}, {}, {}, lh::DeviceRole::Hmd, {}};
-          auto device = std::make_unique<Device>(info);
+          auto device = std::make_unique<Device>(info, componentInput_);
           // Its GetPose returns what we publish (other drivers ask: Bigscreen's eye tracking).
           device->AttachExternal(hmd->objectId, hmd->alive, hmd->published);
           devices_[hmd->serial] = std::move(device);
@@ -2129,10 +2131,14 @@ class Provider : public IServerTrackedDeviceProvider {
       } else if (membershipChanged || registered != devices_.size()) {
         ApplyBodyRoles(heightLogged_);
       }
+      // No more samples can arrive. Keep the last resolved roles and their completion status.
+      if (detection_ && session_->Finished()) detection_.reset();
       HandleCommands(now);
       if (!edit_) FollowVrchat(now);
-      if (now - lastSettings_ >= 0.25) {
-        lastSettings_ = now;
+      // Replay time stops at EOF, but clients still need replies and report completion.
+      const double publishNow = replay_ ? HostClockSeconds() : now;
+      if (publishNow - lastSettings_ >= 0.25) {
+        lastSettings_ = publishNow;
         TickBaseStations(now);
         settingsDirty_ = true;
       }
@@ -2140,11 +2146,11 @@ class Provider : public IServerTrackedDeviceProvider {
         PublishSettings();
         settingsDirty_ = false;
       }
-      if (now - lastTelemetry_ >= 0.05) {  // viewers: ~20 Hz is plenty to watch
-        lastTelemetry_ = now;
+      if (publishNow - lastTelemetry_ >= 0.05) {  // viewers: ~20 Hz is plenty to watch
+        lastTelemetry_ = publishNow;
         g_telemetry.PublishState(now, snapshot_, updates_, session_->Receivers(),
                                  {roomPublisher_.Settled(), roomPublisher_.Epoch(), lh::openvr::RoomSettle::kMaxSigma,
-                                  session_->RoomResets()},
+                                  session_->RoomResets(), roomPublisher_.Publishing()},
                                  session_->DoormanDongles(), *session_);
       }
       lh::platform::SleepFor(std::chrono::microseconds(500));
@@ -2228,7 +2234,7 @@ class Provider : public IServerTrackedDeviceProvider {
 
   void Add(DeviceStatic info, ETrackedDeviceClass cls) {
     if (info.hostSerial.empty()) info.hostSerial = info.serial;
-    auto device = std::make_unique<Device>(info);
+    auto device = std::make_unique<Device>(info, componentInput_);
     device->SetStickDeadzone(thumbDeadzone_);
     Device* raw = device.get();
     devices_[info.serial] = std::move(device);
@@ -2271,8 +2277,9 @@ class Provider : public IServerTrackedDeviceProvider {
   std::mutex radioMutex_;
   lh::Session* radioSession_ = nullptr;  // session_ while it can answer; under radioMutex_
   IVRDriverContext* context_ = nullptr;
+  IVRDriverInput* componentInput_ = nullptr;
   lh::openvr::StockHmd stock_;
-  lh::openvr::PairingMailbox pairing_;
+  std::optional<lh::openvr::PairingMailbox> pairing_;
   std::atomic<bool> wantStock_{false};
   bool triedStock_ = false;
   std::thread thread_;
@@ -2918,6 +2925,7 @@ class Provider : public IServerTrackedDeviceProvider {
       return HandleRecording(cmd, cmd == "record" && j.value("on", false), error);
     if (cmd == "calibrate") return Calibrate(j, error);
     if (cmd == "detectRoles" || cmd == "calibrateBody") {
+      if (session_->Finished()) { *error = "replay has ended"; return false; }
       StartDetection(cmd == "calibrateBody" ? "button" : "");
       return true;
     }
@@ -2986,7 +2994,8 @@ class Provider : public IServerTrackedDeviceProvider {
         return true;
       }, [this, serial, role] {
         ApplyTuning(false);
-        if (role.empty() && !roleSources_.count(serial) && !detection_) detection_.emplace().start = session_->HostNow();
+        if (role.empty() && !roleSources_.count(serial) && !detection_ && !session_->Finished())
+          detection_.emplace().start = session_->HostNow();
       });
     }
     if (cmd == "pair") {
@@ -3067,21 +3076,22 @@ class Provider : public IServerTrackedDeviceProvider {
     recording_.clear();
   }
 
-  // The final raw name is also the viewer's discovery marker. Publish it last.
-  void PublishRecording(const std::string& path, bool recent, bool sidecar) {
+  void FinishReportInputs(const std::string& path, bool recent, bool sidecar) {
     using lh::platform::FsPath;
     if (recent) {
       std::string error;
       if (!session_->SaveRecentCapture(path + ".part", &error))
         throw std::runtime_error(error.empty() ? "couldn't save recent recording" : error);
-    } else {
-      if (!session_->FinishRecording()) throw std::runtime_error("couldn't finish recording " + path + ".part");
-      if (sidecar) {
-        g_writer.Drain();
-        if (g_recorder.Failed()) throw std::runtime_error("couldn't finish driver log for " + path + ".part");
-        std::filesystem::rename(FsPath(DriverLogFor(path, true)), FsPath(DriverLogFor(path, false)));
-      }
+    } else if (!path.empty() && !session_->FinishRecording()) {
+      throw std::runtime_error("couldn't finish recording " + path + ".part");
     }
+    g_writer.Drain();  // Every report includes queued diagnostics, even without a pose log.
+    if (path.empty()) return;
+    if (!recent && sidecar) {
+      if (g_recorder.Failed()) throw std::runtime_error("couldn't finish driver log for " + path + ".part");
+      std::filesystem::rename(FsPath(DriverLogFor(path, true)), FsPath(DriverLogFor(path, false)));
+    }
+    // The final raw name is also the viewer's discovery marker. Publish it last.
     std::filesystem::rename(FsPath(path + ".part"), FsPath(path));
   }
 
@@ -3094,6 +3104,7 @@ class Provider : public IServerTrackedDeviceProvider {
     if (cmd == "saveReport" && !recording_.empty()) { *error = "stop recording first"; return false; }
     if (start) {
       return Defer([](Edit& edit) {
+        edit.path = "recording";
         edit.path = RecordingPath(false);
         return Edit::Prepared;
       }, [this] {
@@ -3117,7 +3128,7 @@ class Provider : public IServerTrackedDeviceProvider {
       try {
         { std::lock_guard started(reportMutex_); }  // wait for the recording to detach
         if (recent) options.recording = RecordingPath(true);
-        if (!options.recording.empty()) PublishRecording(options.recording, recent, sidecar);
+        FinishReportInputs(options.recording, recent, sidecar);
         path = lh::SaveBugReport(options, &error);
       } catch (const std::exception& e) {
         error = e.what();
@@ -3143,7 +3154,8 @@ class Provider : public IServerTrackedDeviceProvider {
   // The devices, bases and room as they are now, for a bug report's info.txt.
   std::string ReportSummary() const {
     std::string out = "room " + (snapshot_.roomId.empty() ? std::string("(none)") : snapshot_.roomId) +
-                      (roomPublisher_.Settled() ? ", settled" : ", not settled") + "\n\ndevices:\n";
+                      (roomPublisher_.Settled() ? ", settled" : ", not settled") +
+                      (roomPublisher_.Publishing() ? ", publishing" : ", publication unavailable") + "\n\ndevices:\n";
     char line[256];
     std::set<std::string> trackers;
     for (const auto& d : updates_) {
@@ -3225,7 +3237,7 @@ class Provider : public IServerTrackedDeviceProvider {
   }
   void FollowVrchat(double now) {
     if (!awaitingVrchat_ && (vrchatCalibration_ == false || vrchatEnableFailed_)) return;
-    auto result = vrchatMonitor_.Tick(now);
+    auto result = vrchatMonitor_.Tick(now, awaitingVrchat_);
     if (!result) return;
     if (result->failed) {
       if (awaitingVrchat_) {
@@ -3561,7 +3573,8 @@ class Provider : public IServerTrackedDeviceProvider {
     applied_["mixedLightRotorReference"] = mixed.rotorReference;
     ApplyThumbDeadzone();
     // Doorman Dongle channel blacklist / whitelist (settings.json "doormanChannels"): picked up within a second.
-    session_->SetDoormanChannelPolicy(lh::doorman_channels::ParsePolicy(f));
+    const lh::DoormanChannelPolicy channelPolicy = lh::doorman_channels::ParsePolicy(f);
+    if (channelPolicy != session_->DoormanChannelPolicyCurrent()) session_->SetDoormanChannelPolicy(channelPolicy);
   }
   std::map<std::string, std::string> bodyRoleLogged_;
   std::map<lh::BodyRole, std::string> bodyRoleOwners_;

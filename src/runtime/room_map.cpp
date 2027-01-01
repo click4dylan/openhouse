@@ -947,7 +947,7 @@ void RoomMap::Observe(const std::string& device, uint32_t primary, uint32_t alt,
       target->farSolves = 0;
       // Still the solver's: with solved cleared, the next observation from this same
       // device blended the base half way to its view.
-      relearned_.push_back(target->serial);
+      InvalidateKeyframes(target->serial);
       Changed();
     }
     return;
@@ -1262,12 +1262,17 @@ void RoomMap::Refine(uint32_t serial, const std::string& why) {
   Log(text);
 }
 
+void RoomMap::InvalidateKeyframes(uint32_t serial) {
+  ++bumps_;  // Invalidate any snapshot already using these views.
+  relearned_.push_back(serial);
+}
+
 void RoomMap::Bump(uint32_t serial, const std::string& why, bool keyframesHold) {
   Room* room = ActiveRoom();
   if (!room || frozen_) return;
   auto found = room->bases.find(serial);
   if (found == room->bases.end()) return;
-  if (!keyframesHold) ++bumps_;  // a solve already running was made from keyframes before this
+  if (!keyframesHold) InvalidateKeyframes(serial);  // Another knock during relearning also invalidates intervening views.
   RoomBase& b = found->second;
   if (b.origin) {
     if (!OriginGauge()) { Log("Origin base " + Hex(serial) + " knocked (" + why + "), but no other placed base to relearn it against"); return; }
@@ -1291,7 +1296,6 @@ void RoomMap::Bump(uint32_t serial, const std::string& why, bool keyframesHold) 
     std::snprintf(text, sizeof text, "Base %08X knocked (%s): relearning its pose", serial, why.c_str());
     Log(text);
   }
-  if (!keyframesHold) relearned_.push_back(serial);  // keyframes from before the knock are stale
   Changed();
 }
 
@@ -1310,7 +1314,7 @@ uint32_t RoomMap::Gauge(const Room& room) const {
 
 void RoomMap::ApplyOriginSolved(const Eigen::Isometry3d& pose, double pv, int keyframes) {
   Room* room = ActiveRoom();
-  if (!room || !originRelearn_ || !pose.matrix().allFinite() || pv >= kRelearnVariance) return;
+  if (!room || !originRelearn_ || frozen_ || !pose.matrix().allFinite() || !(pv > 0 && pv < kRelearnVariance)) return;
   for (auto& [serial, b] : room->bases) {
     if (!b.origin) continue;
     const double dp = (b.worldFromBase.translation() - pose.translation()).norm();
@@ -1342,6 +1346,8 @@ void RoomMap::ApplySolved(uint32_t serial, const Eigen::Isometry3d& pose, double
   constexpr double kFloorVariance = 3 * 0.001 * 0.001;
   Room* room = ActiveRoom();
   if (!room || !pose.matrix().allFinite() || frozen_ || keyframes <= 0 || Conflicted(serial)) return;
+  // Fixed bases have zero variance. A constraint cannot provide new evidence for its own pose.
+  if (!(pv > 0 && rv > 0) || !std::isfinite(pv) || !std::isfinite(rv)) return;
   auto found = room->bases.find(serial);
   if (found != room->bases.end() && found->second.origin) return;
   if (fresh < 0) fresh = keyframes;
@@ -1526,7 +1532,7 @@ void RoomMap::ApplySolved(uint32_t serial, const Eigen::Isometry3d& pose, double
     b.storedObservations = 0;  // earlier sessions' evidence is for the old place, as after a bump
     b.farSolves = 0;
     ++b.epoch;
-    relearned_.push_back(serial);  // keyframes from before the move are stale
+    InvalidateKeyframes(serial);
     Changed();
     return;
   }

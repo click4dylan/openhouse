@@ -2,12 +2,26 @@
 #include "runtime/driver_session.hpp"
 #include "transport/usb/raw_capture.hpp"
 
+#include "transport/usb/hid_list.hpp"
+#include <cerrno>
 #include <chrono>
+#include <cstdlib>
 #include <fstream>
+#include <sys/stat.h>
 #include <stdexcept>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <zlib.h>
+
+namespace lh::usb {
+std::vector<HidEntry> ListHid(uint16_t) { return {}; }
+}
+
+extern "C" int __wrap_shm_open(const char*, int, mode_t) {
+  errno = EACCES;
+  return -1;
+}
 
 // Hold the real writer in the sidecar open while poses and the stop command arrive.
 extern "C" gzFile __real_gzopen(const char*, const char*);
@@ -32,6 +46,8 @@ class CaptureSession final : public DriverSession {
   void Sample(const std::string& text) {
     writer_.WriteReport(1, 0, true, reinterpret_cast<const uint8_t*>(text.data()), text.size());
   }
+  int stopped_ = 0;
+  bool headReported_ = false;
   mutable int snapshots_ = 0;
   bool enabled_ = true, imuDisabled_ = false, hold_ = true;
 
@@ -45,6 +61,12 @@ class CaptureSession final : public DriverSession {
   void Stop() override {}
   bool Running() const override { return true; }
   bool Finished() const override { return false; }
+  void SetHostHead(const std::optional<Pose>& head) override {
+    if (head && !headReported_ && std::getenv("LH_TEST_STARTS")) {
+      std::ofstream(std::string(std::getenv("LH_TEST_STARTS")) + ".heads", std::ios::app) << head->position[0] << '\n';
+      headReported_ = true;
+    }
+  }
   double HostNow() const override {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   }
@@ -69,6 +91,13 @@ class CaptureSession final : public DriverSession {
     tracker.enabled = enabled_;
     tracker.imuDisabled = imuDisabled_;
     tracker.holdCovered = hold_;
+    const bool replay = std::getenv("LH_REPLAY");
+    if (std::getenv("LH_TEST_STARTS") && (!replay || ++snapshots_ >= 2)) {
+      auto& hmd = s.devices.emplace_back().info;
+      hmd.serial = replay ? "late" : "early";
+      hmd.role = DeviceRole::Hmd;
+      hmd.connected = hmd.enabled = true;
+    }
     if (std::getenv("LH_TEST_REUSE")) {
       s.roomId = "reuse";
       auto& base = s.bases.emplace_back();
@@ -84,13 +113,14 @@ class CaptureSession final : public DriverSession {
     return s;
   }
   bool SetCapture(const std::string& path) override {
+    if (const auto starts = std::getenv("LH_TEST_STARTS"); starts && !path.empty()) std::ofstream(starts, std::ios::app) << path << '\n';
     const auto fail = std::getenv("LH_TEST_FAIL_CAPTURE");
     writer_.Request(!path.empty() && fail && std::ifstream(fail) ? path + "/missing" : path);
-    if (!path.empty()) Sample("stopped recording");
+    if (!path.empty()) Sample(std::getenv("LH_TEST_RECORDING_GATE") ? "\1\2\3" : "stopped recording");
     return true;
   }
   Preferences DevicePreferences(const std::string&) const override { return {imuDisabled_, hold_}; }
-  bool FinishRecording() override { return writer_.Drain(2) && writer_.Healthy(); }
+  bool FinishRecording() override { return writer_.Drain() && writer_.Healthy() && (!std::getenv("LH_TEST_RECORDING_GATE") || ++stopped_ != 1); }
   bool SaveRecentCapture(const std::string& path, std::string*) override {
     if (const char* fail = std::getenv("LH_TEST_FAIL_CAPTURE"); fail && std::ifstream(fail)) throw std::runtime_error("capture failed");
     std::this_thread::sleep_for(std::chrono::milliseconds(100));  // overlap a second command
@@ -110,9 +140,14 @@ class CaptureSession final : public DriverSession {
     d.usbMode = 2;
     return {d};
   }
-  std::vector<Receiver> Receivers() const override { return {}; }
+  std::vector<Receiver> Receivers() const override {
+    if (!std::getenv("LH_TEST_STARTS")) return {};
+    Receiver r;
+    r.serial = "receiver";
+    return {r};
+  }
   bool SetReceiverName(const std::string&, const std::string&) override { return false; }
-  bool SetPairing(const std::string&, double) override { return false; }
+  bool SetPairing(const std::string&, double) override { return true; }
   bool HasBluetoothRadio() const override { return false; }
   bool SetBluetoothRadio(bool) override { return false; }
   std::optional<bool> BluetoothRadioOn() override { return {}; }

@@ -90,6 +90,8 @@ enum { DML_POLL = 0x01, DML_RESP = 0x02, DML_JOIN = 0x03, DML_JREQ = 0x04 };
 #define DML_JOIN_LEN       21
 /* From dongle 0x0032 the beacon is 2 bytes longer (radios take >= DML_JOIN_LEN): [21] the worst device loss
    %, as the main alone (0-100); [22] repeaters in use (bits 0-1) | 0x80 relaying now. Repeaters pick a main by them. */
+/* [22] too (dongle 0x0064): its dongle is on a PC. One that isn't leaves the devices both have paired to it. */
+#define DML_JOIN_F_PC      0x20
 #define DML_JOIN_LEN_X     28
 /* [23] a repeater it took on its own: id | 0x80 (0: none) and [24..27] that repeater's net base. The main
    names each such repeater in turn, so they know they still have their place. */

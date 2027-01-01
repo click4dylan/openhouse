@@ -1107,8 +1107,10 @@ static int board_answer(const uint8_t *f, uint8_t n)
 }
 /* Until the main MCU said what device this is, ask it (feature 0x05) every second for the first 5 minutes (after a
    radio-only restart it can leave reads unanswered for a while), then every 10 s; only with no host read waiting,
-   as the answers carry no id and come in order. Then, once joined, tell the dongle: an unasked 'q' sent before the
-   join would be dropped with the uplink queue when the link starts. */
+   as the answers carry no id and come in order. Only while linked: the main MCU takes any read as being connected.
+   Asked before the join, a Tracker 3.0 went connected, disconnected (our 0x53) and connected again within a second
+   of starting, and its first look at the battery fell in between: under 15 C it then kept its light sensors off,
+   which it decides at each connection. Then tell the dongle with an unasked 'q'. */
 static void board_tick(void)
 {
   static uint32_t at, tries;
@@ -1117,7 +1119,7 @@ static void board_tick(void)
     memcpy(x + 4, &board_hwid, 4);
     air_reply(x, 8); board_tell = 0;
   }
-  if (board_hwid || !lpc_frames) return;
+  if (board_hwid || !lpc_frames || !link_up) return;
   tq_expire();
   if (tq_n) return;
   const uint32_t t = now_us();
