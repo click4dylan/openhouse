@@ -288,8 +288,8 @@ bool RoomMap::Write(const std::string& path, const std::string& text, std::strin
     }
     // The file can be deleted while it's written: with `deleted`, only one still there is replaced.
     if (!deleted) {
-      platform::ReplaceFile(temp, target);
-    } else if (!platform::ReplaceExistingFile(platform::FsPath(temp), platform::FsPath(path))) {
+      platform::ReplaceFile(platform::FsPath(temp), target);
+    } else if (!platform::ReplaceExistingFile(platform::FsPath(temp), target)) {
       std::error_code ec;
       std::filesystem::remove(platform::FsPath(temp), ec);
       *deleted = true;

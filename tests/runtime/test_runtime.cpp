@@ -4614,6 +4614,7 @@ TEST_F(RoomSubmission, DiscardingViewsDuringAFitInvalidatesItsSnapshot) {
   Add(1, 2);
   const auto before = room.Bumps();
   ASSERT_EQ(store.TakeInput().fresh, 1);
+  for (uint32_t base : {1u, 2u}) room.OnBaseLight(base, "dev");
   for (int i = 0; i < 10; ++i) room.Observe("dev", 1, 2, Pose(4, 0, -3, 0).inverse(), 1e-5, 1e-6, i);
   EXPECT_FALSE(SessionRoomTestAccess::Due(*session));
   EXPECT_EQ(store.Size(), 0u);
