@@ -31,43 +31,43 @@ msgid "the new firmware didn't check out"
 msgstr "새 펌웨어 검증에 실패했습니다"
 
 #: apps/doorman-dongle-manager/ui.cpp:150
-#: apps/openhouse-overlay/ui.cpp:170
-#: apps/openhouse-overlay/ui.cpp:1218
+#: apps/openhouse-overlay/ui.cpp:171
+#: apps/openhouse-overlay/ui.cpp:1308
 msgid "Yes"
 msgstr "예"
 
 #: apps/doorman-dongle-manager/ui.cpp:164
-#: apps/doorman-dongle-manager/ui.cpp:927
+#: apps/doorman-dongle-manager/ui.cpp:926
 #: apps/openhouse-installer/ui.cpp:1657
-#: apps/openhouse-installer/ui.cpp:2691
+#: apps/openhouse-installer/ui.cpp:2690
 msgid "Cancel"
 msgstr "취소"
 
-#: apps/doorman-dongle-manager/ui.cpp:382
-#: apps/doorman-dongle-manager/ui.cpp:512
-#: apps/doorman-dongle-manager/ui.cpp:656
-#: apps/doorman-dongle-manager/ui.cpp:1094
+#: apps/doorman-dongle-manager/ui.cpp:381
+#: apps/doorman-dongle-manager/ui.cpp:511
+#: apps/doorman-dongle-manager/ui.cpp:655
+#: apps/doorman-dongle-manager/ui.cpp:1093
 msgid "Empty"
 msgstr "비어 있음"
 
-#: apps/doorman-dongle-manager/ui.cpp:546
+#: apps/doorman-dongle-manager/ui.cpp:545
 #: apps/openhouse-installer/ui.cpp:818
-#: apps/openhouse-installer/ui.cpp:4212
+#: apps/openhouse-installer/ui.cpp:4210
 #: apps/openhouse-updater/ui.cpp:222
 msgid "Doorman Dongle"
 msgstr "Doorman 동글"
 
-#: apps/doorman-dongle-manager/ui.cpp:686
-#: apps/doorman-dongle-manager/ui.cpp:693
-#: apps/doorman-dongle-manager/ui.cpp:714
-#: apps/doorman-dongle-manager/ui.cpp:873
+#: apps/doorman-dongle-manager/ui.cpp:685
+#: apps/doorman-dongle-manager/ui.cpp:692
+#: apps/doorman-dongle-manager/ui.cpp:713
+#: apps/doorman-dongle-manager/ui.cpp:872
 #, c-format
 msgid "Radio %d"
 msgstr "무선 모듈 %d"
 
-#: apps/doorman-dongle-manager/ui.cpp:691
-#: apps/doorman-dongle-manager/ui.cpp:710
-#: apps/openhouse-installer/ui.cpp:3958
+#: apps/doorman-dongle-manager/ui.cpp:690
+#: apps/doorman-dongle-manager/ui.cpp:709
+#: apps/openhouse-installer/ui.cpp:3956
 #: apps/openhouse-updater/ui.cpp:712
 #, c-format
 msgid "%d radio"
@@ -75,243 +75,244 @@ msgid_plural "%d radios"
 msgstr[0] "무선기 %d개"
 msgstr[1] "무선기 %d개"
 
-#: apps/doorman-dongle-manager/ui.cpp:734
-#: apps/doorman-dongle-manager/ui.cpp:947
-#: apps/openhouse-overlay/ui.cpp:373
-#: apps/openhouse-overlay/ui.cpp:631
+#: apps/doorman-dongle-manager/ui.cpp:733
+#: apps/doorman-dongle-manager/ui.cpp:946
+#: apps/openhouse-overlay/ui.cpp:378
+#: apps/openhouse-overlay/ui.cpp:721
 msgid "Overview"
 msgstr "개요"
 
-#: apps/doorman-dongle-manager/ui.cpp:736
-#: apps/doorman-dongle-manager/ui.cpp:1272
-#: apps/doorman-dongle-manager/ui.cpp:1459
-#: apps/doorman-dongle-manager/ui.cpp:1459
+#: apps/doorman-dongle-manager/ui.cpp:735
+#: apps/doorman-dongle-manager/ui.cpp:1271
+#: apps/doorman-dongle-manager/ui.cpp:1458
+#: apps/doorman-dongle-manager/ui.cpp:1458
 msgid "Radio"
 msgstr "무선"
 
-#: apps/doorman-dongle-manager/ui.cpp:737
-#: apps/doorman-dongle-manager/ui.cpp:3150
-#: apps/openhouse-overlay/ui.cpp:1478
+#: apps/doorman-dongle-manager/ui.cpp:736
+#: apps/doorman-dongle-manager/ui.cpp:3163
+#: apps/openhouse-overlay/ui.cpp:1568
 msgid "Repeater"
 msgstr "리피터"
 
-#: apps/doorman-dongle-manager/ui.cpp:739
-#: apps/doorman-dongle-manager/ui.cpp:4730
-#: apps/openhouse-overlay/ui.cpp:377
-#: apps/openhouse-overlay/ui.cpp:1869
+#: apps/doorman-dongle-manager/ui.cpp:738
+#: apps/doorman-dongle-manager/ui.cpp:4743
+#: apps/openhouse-overlay/ui.cpp:382
+#: apps/openhouse-overlay/ui.cpp:1959
 msgid "About"
 msgstr "정보"
 
-#: apps/doorman-dongle-manager/ui.cpp:809
-#: apps/openhouse-overlay/ui.cpp:607
+#: apps/doorman-dongle-manager/ui.cpp:808
+#: apps/openhouse-overlay/ui.cpp:697
 msgid "Open openhouse installer"
 msgstr "openhouse 설치 프로그램 열기"
 
-#: apps/doorman-dongle-manager/ui.cpp:1001
-#: apps/doorman-dongle-manager/ui.cpp:1268
-#: apps/doorman-dongle-manager/ui.cpp:1626
-#: apps/openhouse-installer/ui.cpp:4154
+#: apps/doorman-dongle-manager/ui.cpp:1000
+#: apps/doorman-dongle-manager/ui.cpp:1267
+#: apps/doorman-dongle-manager/ui.cpp:1625
+#: apps/openhouse-installer/ui.cpp:4152
 msgid "Slot"
 msgstr "슬롯"
 
-#: apps/doorman-dongle-manager/ui.cpp:1002
-#: apps/doorman-dongle-manager/ui.cpp:1263
-#: apps/doorman-dongle-manager/ui.cpp:1458
-#: apps/doorman-dongle-manager/ui.cpp:1628
+#: apps/doorman-dongle-manager/ui.cpp:1001
+#: apps/doorman-dongle-manager/ui.cpp:1262
+#: apps/doorman-dongle-manager/ui.cpp:1457
+#: apps/doorman-dongle-manager/ui.cpp:1627
 msgid "Device"
 msgstr "기기"
 
-#: apps/doorman-dongle-manager/ui.cpp:1003
-#: apps/doorman-dongle-manager/ui.cpp:1460
-#: apps/openhouse-overlay/ui.cpp:710
-#: apps/openhouse-overlay/ui.cpp:1480
+#: apps/doorman-dongle-manager/ui.cpp:1002
+#: apps/doorman-dongle-manager/ui.cpp:1459
+#: apps/openhouse-overlay/ui.cpp:800
+#: apps/openhouse-overlay/ui.cpp:1570
 msgid "Status"
 msgstr "상태"
 
-#: apps/doorman-dongle-manager/ui.cpp:1005
-#: apps/doorman-dongle-manager/ui.cpp:1461
-#: apps/openhouse-overlay/ui.cpp:667
-#: apps/openhouse-overlay/ui.cpp:797
+#: apps/doorman-dongle-manager/ui.cpp:1004
+#: apps/doorman-dongle-manager/ui.cpp:1460
+#: apps/openhouse-overlay/ui.cpp:757
+#: apps/openhouse-overlay/ui.cpp:887
 msgid "Battery"
 msgstr "배터리"
 
-#: apps/doorman-dongle-manager/ui.cpp:1006
-#: apps/doorman-dongle-manager/ui.cpp:1462
-#: apps/openhouse-overlay/ui.cpp:1481
-#: apps/openhouse-overlay/ui.cpp:1550
+#: apps/doorman-dongle-manager/ui.cpp:1005
+#: apps/doorman-dongle-manager/ui.cpp:1461
+#: apps/openhouse-overlay/ui.cpp:1571
+#: apps/openhouse-overlay/ui.cpp:1640
 msgid "Signal"
 msgstr "신호"
 
-#: apps/doorman-dongle-manager/ui.cpp:1007
-#: apps/doorman-dongle-manager/ui.cpp:1463
-#: apps/doorman-dongle-manager/ui.cpp:1629
-#: apps/doorman-dongle-manager/ui.cpp:3121
+#: apps/doorman-dongle-manager/ui.cpp:1006
+#: apps/doorman-dongle-manager/ui.cpp:1462
+#: apps/doorman-dongle-manager/ui.cpp:1628
+#: apps/doorman-dongle-manager/ui.cpp:3134
 msgid "Loss"
 msgstr "손실률"
 
-#: apps/doorman-dongle-manager/ui.cpp:1023
-#: apps/doorman-dongle-manager/ui.cpp:1094
-#: apps/doorman-dongle-manager/ui.cpp:1299
-#: apps/doorman-dongle-manager/ui.cpp:1460
+#: apps/doorman-dongle-manager/ui.cpp:1022
+#: apps/doorman-dongle-manager/ui.cpp:1093
+#: apps/doorman-dongle-manager/ui.cpp:1298
+#: apps/doorman-dongle-manager/ui.cpp:1459
 msgid "Connected"
 msgstr "연결됨"
 
-#: apps/doorman-dongle-manager/ui.cpp:1023
-#: apps/doorman-dongle-manager/ui.cpp:1094
-#: apps/doorman-dongle-manager/ui.cpp:1300
-#: apps/doorman-dongle-manager/ui.cpp:1482
+#: apps/doorman-dongle-manager/ui.cpp:1022
+#: apps/doorman-dongle-manager/ui.cpp:1093
+#: apps/doorman-dongle-manager/ui.cpp:1299
+#: apps/doorman-dongle-manager/ui.cpp:1481
 msgid "Off"
 msgstr "꺼짐"
 
-#: apps/doorman-dongle-manager/ui.cpp:1087
-#: apps/doorman-dongle-manager/ui.cpp:3844
-#: apps/openhouse-installer/ui.cpp:4152
-#: apps/openhouse-installer/ui.cpp:4176
+#: apps/doorman-dongle-manager/ui.cpp:1086
+#: apps/doorman-dongle-manager/ui.cpp:3857
+#: apps/openhouse-installer/ui.cpp:4150
+#: apps/openhouse-installer/ui.cpp:4174
 #, c-format
 msgid "Slot %d"
 msgstr "슬롯 %d"
 
-#: apps/doorman-dongle-manager/ui.cpp:1094
-#: apps/openhouse-overlay/ui.cpp:93
+#: apps/doorman-dongle-manager/ui.cpp:1093
+#: apps/openhouse-overlay/ui.cpp:94
 msgid "Disabled"
 msgstr "비활성화됨"
 
-#: apps/doorman-dongle-manager/ui.cpp:1108
-#: apps/doorman-dongle-manager/ui.cpp:1337
-#: apps/doorman-dongle-manager/ui.cpp:1455
-#: apps/doorman-dongle-manager/ui.cpp:1665
+#: apps/doorman-dongle-manager/ui.cpp:1107
+#: apps/doorman-dongle-manager/ui.cpp:1336
+#: apps/doorman-dongle-manager/ui.cpp:1454
+#: apps/doorman-dongle-manager/ui.cpp:1664
 msgid "Nothing paired"
 msgstr "페어링된 기기 없음"
 
-#: apps/doorman-dongle-manager/ui.cpp:1167
-#: apps/doorman-dongle-manager/ui.cpp:1313
-#: apps/openhouse-installer/ui.cpp:3160
-#: apps/openhouse-overlay/ui.cpp:831
+#: apps/doorman-dongle-manager/ui.cpp:1166
+#: apps/doorman-dongle-manager/ui.cpp:1312
+#: apps/openhouse-installer/ui.cpp:3159
+#: apps/openhouse-overlay/ui.cpp:921
 msgid "Name"
 msgstr "이름"
 
-#: apps/doorman-dongle-manager/ui.cpp:1251
-#: apps/doorman-dongle-manager/ui.cpp:1532
-#: apps/openhouse-installer/ui.cpp:2333
+#: apps/doorman-dongle-manager/ui.cpp:1250
+#: apps/doorman-dongle-manager/ui.cpp:1531
+#: apps/doorman-dongle-manager/ui.cpp:1772
+#: apps/openhouse-installer/ui.cpp:2332
 msgid "Reading..."
 msgstr "읽는 중..."
 
-#: apps/doorman-dongle-manager/ui.cpp:1270
-#: apps/openhouse-installer/ui.cpp:4156
-#: apps/openhouse-overlay/ui.cpp:666
-#: apps/openhouse-overlay/ui.cpp:794
+#: apps/doorman-dongle-manager/ui.cpp:1269
+#: apps/openhouse-installer/ui.cpp:4154
+#: apps/openhouse-overlay/ui.cpp:756
+#: apps/openhouse-overlay/ui.cpp:884
 msgid "State"
 msgstr "상태"
 
-#: apps/doorman-dongle-manager/ui.cpp:1375
-#: apps/openhouse-installer/ui.cpp:2449
-#: apps/openhouse-installer/ui.cpp:2498
-#: apps/openhouse-installer/ui.cpp:3089
+#: apps/doorman-dongle-manager/ui.cpp:1374
+#: apps/openhouse-installer/ui.cpp:2448
+#: apps/openhouse-installer/ui.cpp:2497
+#: apps/openhouse-installer/ui.cpp:3088
 msgid "NekoVR Receiver"
 msgstr "NekoVR 수신기"
 
-#: apps/doorman-dongle-manager/ui.cpp:1426
+#: apps/doorman-dongle-manager/ui.cpp:1425
 #: apps/openhouse-updater/ui.cpp:832
 msgid "Radios"
 msgstr "무선기"
 
-#: apps/doorman-dongle-manager/ui.cpp:1454
-#: apps/openhouse-overlay/ui.cpp:373
-#: apps/openhouse-overlay/ui.cpp:657
-#: apps/openhouse-overlay/ui.cpp:766
+#: apps/doorman-dongle-manager/ui.cpp:1453
+#: apps/openhouse-overlay/ui.cpp:378
+#: apps/openhouse-overlay/ui.cpp:747
+#: apps/openhouse-overlay/ui.cpp:856
 msgid "Devices"
 msgstr "기기"
 
-#: apps/doorman-dongle-manager/ui.cpp:1563
-#: apps/doorman-dongle-manager/ui.cpp:2852
-#: apps/doorman-dongle-manager/ui.cpp:2855
-#: apps/doorman-dongle-manager/ui.cpp:4491
+#: apps/doorman-dongle-manager/ui.cpp:1562
+#: apps/doorman-dongle-manager/ui.cpp:2865
+#: apps/doorman-dongle-manager/ui.cpp:2868
+#: apps/doorman-dongle-manager/ui.cpp:4504
 msgid "Update"
 msgstr "업데이트"
 
-#: apps/doorman-dongle-manager/ui.cpp:1570
-#: apps/doorman-dongle-manager/ui.cpp:4506
+#: apps/doorman-dongle-manager/ui.cpp:1569
 #: apps/doorman-dongle-manager/ui.cpp:4519
+#: apps/doorman-dongle-manager/ui.cpp:4532
 #: apps/openhouse-updater/ui.cpp:801
 msgid "Updating..."
 msgstr "업데이트 중..."
 
-#: apps/doorman-dongle-manager/ui.cpp:1599
-#: apps/openhouse-installer/ui.cpp:4075
-#: apps/openhouse-installer/ui.cpp:4098
-#: apps/openhouse-installer/ui.cpp:4105
+#: apps/doorman-dongle-manager/ui.cpp:1598
+#: apps/openhouse-installer/ui.cpp:4073
+#: apps/openhouse-installer/ui.cpp:4096
+#: apps/openhouse-installer/ui.cpp:4103
 msgid "Updated"
 msgstr "업데이트됨"
 
-#: apps/doorman-dongle-manager/ui.cpp:1613
-#: apps/doorman-dongle-manager/ui.cpp:4659
-#: apps/doorman-dongle-manager/ui.cpp:4696
+#: apps/doorman-dongle-manager/ui.cpp:1612
+#: apps/doorman-dongle-manager/ui.cpp:4672
+#: apps/doorman-dongle-manager/ui.cpp:4709
 #: apps/openhouse-updater/ui.cpp:842
 #, c-format
 msgid "Update failed: %s"
 msgstr "업데이트 실패: %s"
 
-#: apps/doorman-dongle-manager/ui.cpp:1665
-#: apps/openhouse-overlay/ui.cpp:266
-#: apps/openhouse-overlay/ui.cpp:395
-#: apps/openhouse-overlay/ui.cpp:1735
+#: apps/doorman-dongle-manager/ui.cpp:1664
+#: apps/openhouse-overlay/ui.cpp:267
+#: apps/openhouse-overlay/ui.cpp:400
+#: apps/openhouse-overlay/ui.cpp:1825
 msgid "Not connected"
 msgstr "연결 안 됨"
 
-#: apps/doorman-dongle-manager/ui.cpp:2167
-#: apps/doorman-dongle-manager/ui.cpp:2193
-#: apps/openhouse-overlay/ui.cpp:1163
+#: apps/doorman-dongle-manager/ui.cpp:2177
+#: apps/doorman-dongle-manager/ui.cpp:2203
+#: apps/openhouse-overlay/ui.cpp:1253
 msgid "Channel"
 msgstr "채널"
 
-#: apps/doorman-dongle-manager/ui.cpp:2353
-#: apps/doorman-dongle-manager/ui.cpp:3097
-#: apps/doorman-dongle-manager/ui.cpp:3206
-#: apps/doorman-dongle-manager/ui.cpp:3215
+#: apps/doorman-dongle-manager/ui.cpp:2366
+#: apps/doorman-dongle-manager/ui.cpp:3110
+#: apps/doorman-dongle-manager/ui.cpp:3219
+#: apps/doorman-dongle-manager/ui.cpp:3228
 #, c-format
 msgid "Failed: %s"
 msgstr "실패: %s"
 
-#: apps/doorman-dongle-manager/ui.cpp:3376
-#: apps/doorman-dongle-manager/ui.cpp:3546
-#: apps/doorman-dongle-manager/ui.cpp:3771
-#: apps/doorman-dongle-manager/ui.cpp:3773
+#: apps/doorman-dongle-manager/ui.cpp:3389
+#: apps/doorman-dongle-manager/ui.cpp:3559
+#: apps/doorman-dongle-manager/ui.cpp:3784
+#: apps/doorman-dongle-manager/ui.cpp:3786
 msgid "Wireless"
 msgstr "무선"
 
-#: apps/doorman-dongle-manager/ui.cpp:3943
-#: apps/openhouse-overlay/ui.cpp:1364
+#: apps/doorman-dongle-manager/ui.cpp:3956
+#: apps/openhouse-overlay/ui.cpp:1454
 msgid "Relaying"
 msgstr "중계 중"
 
-#: apps/doorman-dongle-manager/ui.cpp:3944
-#: apps/openhouse-overlay/ui.cpp:1093
-#: apps/openhouse-overlay/ui.cpp:1094
-#: apps/openhouse-overlay/ui.cpp:1095
+#: apps/doorman-dongle-manager/ui.cpp:3957
+#: apps/openhouse-overlay/ui.cpp:1183
+#: apps/openhouse-overlay/ui.cpp:1184
+#: apps/openhouse-overlay/ui.cpp:1185
 msgid "Standby"
 msgstr "대기"
 
-#: apps/doorman-dongle-manager/ui.cpp:4184
+#: apps/doorman-dongle-manager/ui.cpp:4197
 #: src/common/i18n.hpp:29
 #, c-format
 msgid "Mode %d pinned"
 msgstr "모드 %d 고정"
 
-#: apps/doorman-dongle-manager/ui.cpp:4214
-#: apps/openhouse-overlay/ui.cpp:289
-#: apps/openhouse-overlay/ui.cpp:1144
+#: apps/doorman-dongle-manager/ui.cpp:4227
+#: apps/openhouse-overlay/ui.cpp:294
+#: apps/openhouse-overlay/ui.cpp:1234
 #, c-format
 msgid "%s failed: %s"
 msgstr "%s 실패: %s"
 
-#: apps/doorman-dongle-manager/ui.cpp:4464
-#: apps/doorman-dongle-manager/ui.cpp:4580
-#: apps/openhouse-installer/ui.cpp:2428
-#: apps/openhouse-installer/ui.cpp:4152
+#: apps/doorman-dongle-manager/ui.cpp:4477
+#: apps/doorman-dongle-manager/ui.cpp:4593
+#: apps/openhouse-installer/ui.cpp:2427
+#: apps/openhouse-installer/ui.cpp:4150
 msgid "Dongle"
 msgstr "동글"
 
-#: apps/doorman-dongle-manager/ui.cpp:4535
+#: apps/doorman-dongle-manager/ui.cpp:4548
 #: apps/openhouse-installer/ui.cpp:98
 msgid "USB"
 msgstr "USB"
@@ -319,7 +320,7 @@ msgstr "USB"
 #: apps/openhouse-installer/ui.cpp:522
 #: apps/openhouse-installer/ui.cpp:862
 #: apps/openhouse-installer/ui.cpp:1204
-#: apps/openhouse-installer/ui.cpp:2369
+#: apps/openhouse-installer/ui.cpp:2368
 msgid "Done"
 msgstr "완료"
 
@@ -334,125 +335,125 @@ msgid "the radio didn't come up in its bootloader: unplug the receiver, plug it 
 msgstr "무선 모듈이 부트로더 상태로 전환되지 않았습니다. 수신기를 분리했다가 다시 꽂은 뒤 다시 시도하세요"
 
 #: apps/openhouse-installer/ui.cpp:1120
-#: apps/openhouse-installer/ui.cpp:2974
-#: apps/openhouse-installer/ui.cpp:3300
-#: apps/openhouse-installer/ui.cpp:3452
+#: apps/openhouse-installer/ui.cpp:2973
+#: apps/openhouse-installer/ui.cpp:3299
+#: apps/openhouse-installer/ui.cpp:3451
 msgid "firmware not found in the firmwares folder"
 msgstr "firmwares 폴더에서 펌웨어를 찾을 수 없습니다"
 
 #: apps/openhouse-installer/ui.cpp:1934
-#: apps/openhouse-installer/ui.cpp:2570
-#: apps/openhouse-installer/ui.cpp:2603
-#: apps/openhouse-overlay/ui.cpp:2551
+#: apps/openhouse-installer/ui.cpp:2569
+#: apps/openhouse-installer/ui.cpp:2602
+#: apps/openhouse-overlay/ui.cpp:2641
 msgid "Next"
 msgstr "다음"
 
 #: apps/openhouse-installer/ui.cpp:1957
-#: apps/openhouse-overlay/ui.cpp:2545
+#: apps/openhouse-overlay/ui.cpp:2635
 msgid "Skip"
 msgstr "건너뛰기"
 
 #: apps/openhouse-installer/ui.cpp:2002
 #: apps/openhouse-installer/ui.cpp:2064
-#: apps/openhouse-overlay/ui.cpp:1889
+#: apps/openhouse-overlay/ui.cpp:1979
 msgid "Reinstall"
 msgstr "다시 설치"
 
 #: apps/openhouse-installer/ui.cpp:2012
-#: apps/openhouse-overlay/driver_check.cpp:316
-#: apps/openhouse-overlay/ui.cpp:523
-#: apps/openhouse-overlay/ui.cpp:527
+#: apps/openhouse-overlay/driver_check.cpp:317
+#: apps/openhouse-overlay/ui.cpp:618
+#: apps/openhouse-overlay/ui.cpp:622
 msgid "Uninstall openhouse"
 msgstr "openhouse 제거"
 
 #: apps/openhouse-installer/ui.cpp:2110
-#: apps/openhouse-overlay/driver_check.cpp:320
-#: apps/openhouse-overlay/ui.cpp:577
+#: apps/openhouse-overlay/driver_check.cpp:321
+#: apps/openhouse-overlay/ui.cpp:667
 msgid "Uninstall"
 msgstr "제거"
 
-#: apps/openhouse-installer/ui.cpp:2335
-#: apps/openhouse-overlay/ui.cpp:72
+#: apps/openhouse-installer/ui.cpp:2334
+#: apps/openhouse-overlay/ui.cpp:73
 msgid "Controller"
 msgstr "컨트롤러"
 
-#: apps/openhouse-installer/ui.cpp:2335
-#: apps/openhouse-overlay/ui.cpp:72
+#: apps/openhouse-installer/ui.cpp:2334
+#: apps/openhouse-overlay/ui.cpp:73
 msgid "Tracker"
 msgstr "트래커"
 
-#: apps/openhouse-installer/ui.cpp:2450
-#: apps/openhouse-installer/ui.cpp:2499
-#: apps/openhouse-installer/ui.cpp:3089
-#: apps/openhouse-overlay/ui.cpp:1281
+#: apps/openhouse-installer/ui.cpp:2449
+#: apps/openhouse-installer/ui.cpp:2498
+#: apps/openhouse-installer/ui.cpp:3088
+#: apps/openhouse-overlay/ui.cpp:1371
 msgid "Tundra Receiver"
 msgstr "Tundra 수신기"
 
-#: apps/openhouse-installer/ui.cpp:3111
-#: apps/openhouse-overlay/ui.cpp:1278
+#: apps/openhouse-installer/ui.cpp:3110
+#: apps/openhouse-overlay/ui.cpp:1368
 msgid "Kuroshin"
 msgstr "Kuroshin"
 
-#: apps/openhouse-installer/ui.cpp:3946
+#: apps/openhouse-installer/ui.cpp:3944
 #: apps/openhouse-updater/ui.cpp:689
 msgid "Select the dongle"
 msgstr "동글을 선택하세요"
 
-#: apps/openhouse-installer/ui.cpp:3960
-#: apps/openhouse-overlay/ui.cpp:542
-#: apps/openhouse-overlay/ui.cpp:549
+#: apps/openhouse-installer/ui.cpp:3958
+#: apps/openhouse-overlay/ui.cpp:637
+#: apps/openhouse-overlay/ui.cpp:644
 #: apps/openhouse-updater/ui.cpp:921
 msgid "Update available"
 msgstr "업데이트 있음"
 
-#: apps/openhouse-installer/ui.cpp:3960
-#: apps/openhouse-installer/ui.cpp:4044
-#: apps/openhouse-installer/ui.cpp:4198
-#: apps/openhouse-installer/ui.cpp:4211
+#: apps/openhouse-installer/ui.cpp:3958
+#: apps/openhouse-installer/ui.cpp:4042
+#: apps/openhouse-installer/ui.cpp:4196
+#: apps/openhouse-installer/ui.cpp:4209
 msgid "Up to date"
 msgstr "최신 버전"
 
-#: apps/openhouse-installer/ui.cpp:3987
+#: apps/openhouse-installer/ui.cpp:3985
 #: apps/openhouse-updater/ui.cpp:656
 msgid "No Doorman Dongles plugged in"
 msgstr "연결된 Doorman 동글이 없습니다"
 
-#: apps/openhouse-installer/ui.cpp:3987
+#: apps/openhouse-installer/ui.cpp:3985
 #: apps/openhouse-updater/ui.cpp:656
 msgid "Looking for dongles..."
 msgstr "동글을 찾는 중..."
 
-#: apps/openhouse-installer/ui.cpp:4031
-#: apps/openhouse-installer/ui.cpp:4046
-#: apps/openhouse-installer/ui.cpp:4093
+#: apps/openhouse-installer/ui.cpp:4029
+#: apps/openhouse-installer/ui.cpp:4044
+#: apps/openhouse-installer/ui.cpp:4091
 #: apps/openhouse-updater/ui.cpp:911
 msgid "Updating"
 msgstr "업데이트 중"
 
-#: apps/openhouse-installer/ui.cpp:4179
+#: apps/openhouse-installer/ui.cpp:4177
 #: apps/openhouse-updater/ui.cpp:270
 msgid "Paired device"
 msgstr "페어링된 기기"
 
-#: apps/openhouse-installer/ui.cpp:4189
+#: apps/openhouse-installer/ui.cpp:4187
 #: apps/openhouse-updater/ui.cpp:919
 msgid "Off, up to date"
 msgstr "꺼짐, 최신 버전"
 
-#: apps/openhouse-installer/ui.cpp:4254
-#: apps/openhouse-installer/ui.cpp:4257
+#: apps/openhouse-installer/ui.cpp:4252
+#: apps/openhouse-installer/ui.cpp:4255
 #: apps/openhouse-updater/ui.cpp:665
 #: apps/openhouse-updater/ui.cpp:668
 msgid "Devices off"
 msgstr "기기 꺼짐"
 
-#: apps/openhouse-overlay/ui.cpp:1067
-#: apps/openhouse-overlay/ui.cpp:1067
+#: apps/openhouse-overlay/ui.cpp:1157
+#: apps/openhouse-overlay/ui.cpp:1157
 #: src/common/i18n.hpp:3
 msgid "Manage base stations"
 msgstr "베이스 스테이션 관리"
 
-#: apps/openhouse-overlay/ui.cpp:1475
+#: apps/openhouse-overlay/ui.cpp:1565
 #: apps/openhouse-updater/ui.cpp:1058
 msgid "Repeaters"
 msgstr "리피터"
