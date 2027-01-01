@@ -4941,17 +4941,6 @@ TEST(RoomSolver, RecoversPerturbedBaseFromSimulatedSweeps) {
   const auto outFar = SolveRoom(behind);
   ASSERT_TRUE(outFar.ok) << outFar.summary;
   EXPECT_TRUE(outFar.bases.contains(3));
-}
-
-TEST(RoomSolver, BasesBehindOneBeingRelearnedAreNotTied) {
-  using Bases = std::set<uint32_t>;
-  const std::vector<Bases> chain{{3, 4}, {2, 3}, {1, 2}};
-  EXPECT_EQ(TiedBases(1, {}, chain), (Bases{1, 2, 3, 4}));
-  EXPECT_EQ(TiedBases(1, {2}, chain), (Bases{1, 2}));
-  EXPECT_EQ(TiedBases(1, {3}, chain), (Bases{1, 2, 3}));
-  EXPECT_EQ(TiedBases(1, {2}, {{3, 4}, {2, 3}, {1, 2}, {1, 3}}), (Bases{1, 2, 3, 4}));
-  EXPECT_EQ(TiedBases(1, {1}, {{1, 2}}), (Bases{1, 2}));
-  EXPECT_EQ(TiedBases(1, {}, {{2, 3}}), (Bases{1}));
 
   // Give one extra keyframe contradictory hits at the same sensor. Its
   // rejected observations must not make the final base look more certain.
@@ -4974,6 +4963,17 @@ TEST(RoomSolver, BasesBehindOneBeingRelearnedAreNotTied) {
   EXPECT_EQ(after.supportingDevices, ref.supportingDevices);
   EXPECT_NEAR(after.positionVariance, ref.positionVariance, ref.positionVariance * 1e-3);
   EXPECT_NEAR(after.rotationVariance, ref.rotationVariance, ref.rotationVariance * 1e-3);
+}
+
+TEST(RoomSolver, BasesBehindOneBeingRelearnedAreNotTied) {
+  using Bases = std::set<uint32_t>;
+  const std::vector<Bases> chain{{3, 4}, {2, 3}, {1, 2}};
+  EXPECT_EQ(TiedBases(1, {}, chain), (Bases{1, 2, 3, 4}));
+  EXPECT_EQ(TiedBases(1, {2}, chain), (Bases{1, 2}));
+  EXPECT_EQ(TiedBases(1, {3}, chain), (Bases{1, 2, 3}));
+  EXPECT_EQ(TiedBases(1, {2}, {{3, 4}, {2, 3}, {1, 2}, {1, 3}}), (Bases{1, 2, 3, 4}));
+  EXPECT_EQ(TiedBases(1, {1}, {{1, 2}}), (Bases{1, 2}));
+  EXPECT_EQ(TiedBases(1, {}, {{2, 3}}), (Bases{1}));
 }
 
 }  // namespace
