@@ -1,6 +1,6 @@
 // Exercise the same provider twice without USB devices or a shared room.
 #include "../../apps/lhsession/headless_host.hpp"
-#include "lh/session.hpp"
+#include "runtime/driver_session.hpp"
 #include "transport/usb/hid_list.hpp"
 #include <cerrno>
 
@@ -19,7 +19,9 @@ std::vector<HidEntry> ListHid(uint16_t) { return {}; }
 namespace lh {
 const char* ToString(DeviceRole) { return "?"; }
 
-class StationSession final : public Session {
+class StationSession final : public runtime::DriverSession {
+  Preferences DevicePreferences(const std::string&) const override { return {false, true}; }
+  bool FinishRecording() override { return false; }
   bool Start(std::string*) override { return true; }
   void Stop() override {}
   bool Running() const override { return true; }
@@ -48,10 +50,13 @@ class StationSession final : public Session {
   bool Haptic(const std::string&, double, double, double) override { return false; }
   bool PowerOff(const std::string&) override { return false; }
   void ResetRoom() override {}
+  bool ResetRoomInUse() override { return false; }
   uint64_t RoomResets() const override { return 0; }
   bool SaveRoom(std::string*) override { return false; }
 };
-std::unique_ptr<Session> Session::Create(const SessionOptions&) { return std::make_unique<StationSession>(); }
+std::unique_ptr<runtime::DriverSession> runtime::DriverSession::Create(const SessionOptions&, SettingsReader) {
+  return std::make_unique<StationSession>();
+}
 }  // namespace lh
 
 int main() {
