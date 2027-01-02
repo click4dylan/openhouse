@@ -53,7 +53,8 @@ const char* kTitle = "openhouse";
 
 std::mutex g_mutex;
 NoticeState g_notice;
-bool g_firmwareIgnored = false;  // until the driver starts again
+bool g_firmwareIgnored = false;   // until the driver starts again
+bool g_firmwareUpdating = false;  // the sidebar started its updater: the dialog would only ask again
 
 void Log(const std::string& line) {
   const fs::path dir = lh::platform::FsPath(lh::platform::DataDirectory());
@@ -418,10 +419,15 @@ bool FirmwareIgnored() {
 
 bool UpdateFirmware(std::string* error) {
   const NoticeState n = Notice();
-  if (n.kind != NoticeKind::Firmware || n.handled) return StartInstaller("--dongles", error);
-  ActOnNotice(NoticeAction::Update);
-  *error = Notice().error;
-  return error->empty();
+  if (n.kind == NoticeKind::Firmware && !n.handled) {
+    ActOnNotice(NoticeAction::Update);
+    *error = Notice().error;
+    return error->empty();
+  }
+  if (!StartInstaller("--dongles", error)) return false;
+  std::lock_guard lock(g_mutex);
+  g_firmwareUpdating = true;
+  return true;
 }
 
 std::string ClosingText(bool underSteamVR) {
@@ -514,7 +520,10 @@ void RunFirmwareCheck(bool underSteamVR) {
     Log("firmware check: old firmware:\n" + list);
     // A notice still waiting for an answer goes first (the overlay's card, the dialog).
     while (Notice().kind != NoticeKind::None && !Notice().handled) std::this_thread::sleep_for(std::chrono::seconds(1));
-    if (FirmwareIgnored()) continue;   // in the sidebar, before this was found
+    {
+      std::lock_guard lock(g_mutex);
+      if (g_firmwareIgnored || g_firmwareUpdating) continue;   // dealt with in the sidebar before this was found
+    }
     Set(NoticeKind::Firmware, list);
     Dialog();
     if (Notice().updating) return;   // the installer takes over (and closes VR)

@@ -48,9 +48,9 @@ void OfferUpdate(const std::string& tag);
 // Watches the running driver (its telemetry) for the session: each Doorman Dongle that turns up
 // (at the start, plugged in or replugged) is checked for firmware, and its devices for radios, older
 // than what the installed openhouse came with; old ones are shown (dialog and headset notification),
-// again for every dongle plugged in later. Only devices that are on count; the overlay's sidebar shows
-// the ones turned on later too. Update starts the installer with --dongles. Under Monado / WiVRn it
-// returns once the driver goes away.
+// again for every dongle plugged in later, until Ignore. Only devices that are on count; the overlay's
+// sidebar shows the ones turned on later too. Update starts the installer with --dongles. Under Monado /
+// WiVRn it returns once the driver goes away.
 void RunFirmwareCheck(bool underSteamVR);
 // The check for DRIVER_DIR (SteamVR/drivers/lighthouse/bin/<platform>); blocks while its dialog is
 // up. 0: nothing to say or an update offered, 1: the driver was replaced, 2: no folder.

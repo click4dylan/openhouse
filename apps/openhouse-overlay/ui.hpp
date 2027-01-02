@@ -113,7 +113,7 @@ class Ui {
   void ReplacedBanner();
   void FirmwareCard();
   bool firmwareShowOff_ = false;     // the firmware list shows the devices that are off too
-  uint64_t firmwareConnection_ = 0;  // the connection its Ignore is for
+  int firmwareDriver_ = 0;           // the driver process its Ignore is for
   void NoticePopups();
   bool confirm_ = false, offered_ = false, uninstall_ = false;  // uninstall_: the confirmation is for uninstalling
   void FloorCalibration();  // the Room map page's "put your controllers down" countdown

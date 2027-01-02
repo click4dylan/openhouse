@@ -272,8 +272,8 @@ uint64_t Ui::Send(const std::string& text, const std::string& what) {
 void Ui::Poll(double now) {
   now_ = now;
   client_.Poll(now);
-  if (client_.ConnectionGeneration() != firmwareConnection_) {   // the driver started again: Ignore was for the last one
-    firmwareConnection_ = client_.ConnectionGeneration();
+  if (client_.Pid() != firmwareDriver_) {   // the driver started again: Ignore was for the last one
+    firmwareDriver_ = client_.Pid();
     IgnoreFirmware(false);
   }
   PollBaseChannels();
@@ -656,13 +656,18 @@ void Ui::NoticePopups() {
   if (ImGui::BeginPopupModal(TR("Confirm"), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
     ImGui::PushFont(nullptr, lh::ui::kTitleSize);
     const bool remove = replaced && uninstall_;
-    ImGui::TextUnformatted(remove ? TR("Uninstall openhouse?") : replaced ? TR("Fix openhouse?")
-                                                                          : lh::i18n::Fmt(TR("Update openhouse to %s?"), n.tag.c_str()).c_str());
+    const bool firmware = n.kind == NoticeKind::Firmware;
+    ImGui::TextUnformatted(remove ? TR("Uninstall openhouse?") : replaced ? TR("Fix openhouse?") : firmware ? TR("Update the firmware?")
+                                                                                       : lh::i18n::Fmt(TR("Update openhouse to %s?"), n.tag.c_str()).c_str());
     ImGui::PopFont();
-    ImGui::TextColored(kWarn, TR("VR will shut down. These will be closed:"));
-    ImGui::TextUnformatted(ClosingText(inVR_).c_str());
+    if (firmware) {   // openhouse-updater: VR keeps running
+      ImGui::TextDisabled(TR("The firmware updater opens on your desktop"));
+    } else {
+      ImGui::TextColored(kWarn, TR("VR will shut down. These will be closed:"));
+      ImGui::TextUnformatted(ClosingText(inVR_).c_str());
+    }
     if (remove) ImGui::TextDisabled(TR("Your room and settings are kept"));
-    else if (!replaced) ImGui::TextDisabled(TR("The changelog opens on your desktop"));
+    else if (!replaced && !firmware) ImGui::TextDisabled(TR("The changelog opens on your desktop"));
     ImGui::Spacing();
     if (BigButton(remove ? TR("Uninstall") : replaced ? TR("Fix") : TR("Update"), w)) {
       ActOnNotice(remove ? NoticeAction::Uninstall : NoticeAction::Update);
