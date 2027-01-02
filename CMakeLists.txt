@@ -551,7 +551,7 @@ if(LH_BUILD_TESTS)
     add_executable(lh_report_probe tests/unit/report_probe.cpp)
     target_link_libraries(lh_report_probe PRIVATE lh_report)
     target_link_options(lh_report_probe PRIVATE -Wl,--wrap=fread,--wrap=fseek)
-    add_test(NAME bug_report COMMAND ${Python3_EXECUTABLE}
+    add_test(NAME bug_report COMMAND ${Python3_EXECUTABLE} -I
       ${CMAKE_SOURCE_DIR}/tests/unit/bug_report.py $<TARGET_FILE:lh_report_probe>)
   endif()
   add_executable(lh_unit_tests
@@ -608,6 +608,7 @@ if(LH_BUILD_TESTS)
         target_link_options(lh_capture_failure_tests PRIVATE
           -Wl,--wrap=gzclose,--wrap=deflateCopy,--wrap=deflateInit2_,--wrap=deflate)
         add_test(NAME capture_failures COMMAND lh_capture_failure_tests)
+        set_tests_properties(capture_failures PROPERTIES TIMEOUT 60)
       endif()
       if(TARGET lhtool AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Python3_Interpreter_FOUND)
         add_executable(lh_fake_tool apps/lhtool/main.cpp $<TARGET_OBJECTS:lh_fake_dongles>)
@@ -675,7 +676,8 @@ if(LH_BUILD_TESTS)
         $<TARGET_FILE:driver_lighthouse> ${CMAKE_SOURCE_DIR}/tests/data/captures/lh2-five-devices/input.lhraw)
       add_library(lh_capture_fixture MODULE tests/openvr/capture_session.cpp)
       target_include_directories(lh_capture_fixture PRIVATE src)
-      target_link_options(lh_capture_fixture PRIVATE -Wl,--wrap=shm_open,--wrap=gzopen)
+      target_link_options(lh_capture_fixture PRIVATE -Wl,--wrap=shm_open,--wrap=time,--wrap=gzopen
+        -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/openvr/exports.map)
       target_link_libraries(lh_capture_fixture PRIVATE lh_driver_objs lh lh_usb nlohmann_json::nlohmann_json)
       set_target_properties(lh_capture_fixture PROPERTIES CXX_VISIBILITY_PRESET hidden)
       add_library(lh_fake_stock MODULE tests/openvr/fake_stock.cpp)
