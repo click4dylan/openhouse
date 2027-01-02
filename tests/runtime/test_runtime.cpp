@@ -6289,6 +6289,7 @@ TEST(SessionReplay, OriginTiltedWhileNothingRan) {
   const auto result = Replay(room, dir);
   EXPECT_TRUE(HasEvent(result, "re-placed after a bump"));
   const auto now = nlohmann::json::parse(ReadFile(room));
+  std::filesystem::remove_all(dir);
   std::map<uint32_t, Eigen::Isometry3d> expected;
   for (const auto& a : learned.at("rooms").at(0).at("bases"))
     ASSERT_TRUE(expected.emplace(a.at("serial").get<uint32_t>(), pose(a)).second);
@@ -6303,7 +6304,6 @@ TEST(SessionReplay, OriginTiltedWhileNothingRan) {
     expected.erase(serial);
   }
   EXPECT_TRUE(expected.empty());
-  std::filesystem::remove_all(dir);
 }
 
 // A capture in the room learned from it, stored with some of its bases hanging otherwise than they do: turned while
